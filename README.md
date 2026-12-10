@@ -7,9 +7,10 @@ Causal Inference & Synthetic Control Engine for Algorithmic Pricing
 To analyze the impact of pricing changes on sales and revenue.
 
 ## Team Members
-- MD Sameer
-- Ritesh
-- Sailada Darshan
+
+- Sailada Darshan - Team Leader
+- Ritesh 
+- MD Sameer 
 - Nimmathota Pranay
   
 ## Project Modules
