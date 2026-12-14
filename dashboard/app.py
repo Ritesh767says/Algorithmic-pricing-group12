@@ -71,27 +71,77 @@ if page == "Overview":
     )
 
     st.divider()
+        # Dashboard filters
+    st.subheader("Filter Analytics")
 
-    # Calculate KPI values
-    total_revenue = df["Revenue"].sum()
-    total_sales = df["Units_Sold"].sum()
-    average_price = df["Selling_Price"].mean()
+    filter1, filter2 = st.columns(2)
 
+    markets = sorted(df["Market_Name"].dropna().unique())
+    products = sorted(df["Product_Name"].dropna().unique())
+
+    selected_markets = filter1.multiselect(
+        "Select Markets",
+        options=markets,
+        default=markets
+    )
+
+    selected_products = filter2.multiselect(
+        "Select Products",
+        options=products,
+        default=products
+    )
+        # Date range filter
+    min_date = df["Date"].min().date()
+    max_date = df["Date"].max().date()
+
+    selected_dates = st.date_input(
+        "Select Date Range",
+        value=(min_date, max_date),
+        min_value=min_date,
+        max_value=max_date
+    )
+
+    filtered_df = df[
+        df["Market_Name"].isin(selected_markets)
+        & df["Product_Name"].isin(selected_products)
+    ].copy()
+
+    if len(selected_dates) == 2:
+        start_date, end_date = selected_dates
+
+        filtered_df = filtered_df[
+            filtered_df["Date"].dt.date.between(
+                start_date, end_date
+            )
+        ]
+
+    st.caption(f"Selected Records: {len(filtered_df):,}")
+    
+
+    st.divider()
+
+    # Calculate KPI values   
+    total_revenue = filtered_df["Revenue"].sum(min_count=1)
+    total_sales = filtered_df["Units_Sold"].sum(min_count=1)
+    average_price = filtered_df["Selling_Price"].mean()
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric(
         "Total Revenue",
         f"₹{total_revenue / 10000000:,.2f} Cr"
+        if pd.notna(total_revenue) else "N/A"
     )
 
     col2.metric(
         "Total Units Sold",
         f"{total_sales:,.0f}"
+        if pd.notna(total_sales) else "N/A"
     )
 
     col3.metric(
         "Average Price",
         f"₹{average_price:,.2f}"
+        if pd.notna(average_price) else "N/A"
     )
 
     col4.metric("Causal Impact", "Pending")
@@ -107,7 +157,7 @@ if page == "Overview":
     st.subheader("Revenue Trend Analysis")
 
     revenue_trend = (
-        df.dropna(subset=["Date", "Revenue"])
+      filtered_df.dropna(subset=["Date", "Revenue"])
         .groupby("Date", as_index=False)["Revenue"]
         .sum()
         .sort_values("Date")
@@ -132,8 +182,61 @@ if page == "Overview":
         "Revenue trend excludes records with "
         "missing dates or revenue."
     )
+        # Product-wise sales analysis
+    st.divider()
+
+    st.subheader("Product-wise Sales Analysis")
+
+    product_sales = (
+        filtered_df.dropna(subset=["Units_Sold"])
+        .groupby("Product_Name", as_index=False)["Units_Sold"]
+        .sum()
+        .sort_values("Units_Sold", ascending=False)
+    )
+
+    product_fig = px.bar(
+        product_sales,
+        x="Product_Name",
+        y="Units_Sold",
+        color="Product_Name",
+        title="Sales by Product",
+        labels={
+            "Product_Name": "Product",
+            "Units_Sold": "Units Sold"
+        }
+    )
+
+    product_fig.update_layout(showlegend=False)
+
+    st.plotly_chart(product_fig, width="stretch")
 
 # Dataset page
+    # Market-wise revenue analysis
+    st.divider()
+
+    st.subheader("Market-wise Revenue Analysis")
+
+    market_revenue = (
+        filtered_df.dropna(subset=["Revenue"])
+        .groupby("Market_Name", as_index=False)["Revenue"]
+        .sum()
+        .sort_values("Revenue", ascending=False)
+    )
+
+    market_fig = px.bar(
+        market_revenue,
+        x="Market_Name",
+        y="Revenue",
+        color="Revenue",
+        color_continuous_scale="Teal",
+        title="Revenue by Market",
+        labels={
+            "Market_Name": "Market",
+            "Revenue": "Revenue (INR)"
+        }
+    )
+
+    st.plotly_chart(market_fig, width="stretch")
 elif page == "Dataset":
 
     st.title("Dataset Overview")
