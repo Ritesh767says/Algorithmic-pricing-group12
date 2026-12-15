@@ -1,3 +1,4 @@
+
 # Algorithmic Pricing Causal Inference — Synthetic Control Analysis
 
 This repository evaluates the causal revenue impact of an algorithmic pricing rollout (effective **July 1, 2025**) across Indian regional markets using the **Synthetic Control Method (SCM)**.
@@ -60,3 +61,30 @@ To isolate the true causal impact of algorithmic pricing from seasonal trends an
    python models/synthetic_control.py
    ```
    This regenerates `outputs/synthetic_results.csv` and `outputs/evaluation_notes.md`.
+# Algorithmic Pricing - Group 12
+
+## Project Title
+Causal Inference & Synthetic Control Engine for Algorithmic Pricing
+
+## Project Objective
+To analyze the impact of pricing changes on sales and revenue.
+
+## Team Members
+
+- Sailada Darshan - Team Leader
+- Ritesh 
+- MD Sameer 
+- Nimmathota Pranay
+  
+## Project Modules
+- Data Cleaning and EDA
+- Causal Inference and Double Machine Learning
+- Synthetic Control Method
+- Interactive Dashboard Development
+
+## Technologies
+Python, Pandas, NumPy, DoWhy, EconML, SciPy, Streamlit
+
+## Project Status
+Development in Progress
+
