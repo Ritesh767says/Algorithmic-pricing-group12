@@ -1680,6 +1680,713 @@ elif page == "Synthetic Control":
     st.success(
         "Synthetic Control analysis is ready for review."
     )
+    # Pricing Simulator page
+elif page == "Pricing Simulator":
+
+    st.title("Interactive Pricing Simulator")
+
+    st.markdown(
+        "Simulate pricing strategies and explore "
+        "potential changes in demand and revenue."
+    )
+
+    st.info(
+        "This simulator uses historical data and "
+        "user-defined demand elasticity assumptions "
+        "for what-if scenario analysis."
+    )
+
+    st.divider()
+
+    st.subheader("Select Market and Product")
+
+    sim_col1, sim_col2 = st.columns(2)
+
+    sim_markets = sorted(
+        df["Market_Name"].dropna().unique()
+    )
+
+    selected_market = sim_col1.selectbox(
+        "Select Market",
+        options=sim_markets,
+        key="sim_market"
+    )
+
+    market_data = df[
+        df["Market_Name"] == selected_market
+    ].copy()
+
+    sim_products = sorted(
+        market_data["Product_Name"]
+        .dropna().unique()
+    )
+
+    selected_product = sim_col2.selectbox(
+        "Select Product",
+        options=sim_products,
+        key="sim_product"
+    )
+
+    simulator_df = market_data[
+        market_data["Product_Name"] == selected_product
+    ].copy()
+
+    st.caption(
+        f"Selected Historical Records: "
+        f"{len(simulator_df):,}"
+    )
+
+    st.divider()
+    
+        # Dynamic Baseline KPIs
+    st.subheader("Historical Baseline Performance")
+
+    baseline_df = simulator_df.dropna(
+        subset=["Selling_Price", "Units_Sold", "Revenue"]
+    ).copy()
+
+    baseline_df = baseline_df[
+        (baseline_df["Selling_Price"] > 0)
+        & (baseline_df["Units_Sold"] >= 0)
+        & (baseline_df["Revenue"] >= 0)
+    ]
+
+    if baseline_df.empty:
+        st.warning(
+            "No valid historical data is available "
+            "for the selected market and product."
+        )
+        st.stop()
+
+    baseline_units = baseline_df["Units_Sold"].sum()
+
+    baseline_revenue = baseline_df["Revenue"].sum()
+
+    if baseline_units <= 0 or baseline_revenue <= 0:
+        st.warning(
+            "Insufficient sales or revenue for simulation."
+        )
+        st.stop()
+
+    baseline_price = baseline_revenue / baseline_units
+
+    b1, b2, b3, b4 = st.columns(4)
+
+    b1.metric(
+        "Effective Average Price",
+        f"₹{baseline_price:,.2f}"
+    )
+
+    b2.metric(
+        "Historical Units Sold",
+        f"{baseline_units:,.0f}"
+    )
+
+    b3.metric(
+        "Historical Revenue",
+        f"₹{baseline_revenue:,.2f}"
+    )
+
+    b4.metric(
+        "Valid Records",
+        f"{len(baseline_df):,}"
+    )
+
+    st.caption(
+        f"Market: {selected_market} | "
+        f"Product: {selected_product}"
+    )
+
+    st.caption(
+        "Effective average price is calculated as "
+        "total revenue divided by total units sold. "
+        "Incomplete and invalid records are excluded."
+    )
+
+    st.divider()
+        # Pricing Scenario Controls
+    st.subheader("Configure Pricing Scenario")
+
+    st.markdown(
+        "Adjust pricing and demand sensitivity "
+        "to explore different business scenarios."
+    )
+
+    s1, s2 = st.columns(2)
+
+    with s1:
+
+        price_change = st.slider(
+            "Price Change (%)",
+            min_value=-30,
+            max_value=30,
+            value=0,
+            step=1,
+            key="sim_price_change",
+            help="Increase or decrease the current price."
+        )
+
+    with s2:
+
+        demand_elasticity = st.slider(
+            "Assumed Demand Elasticity",
+            min_value=0.0,
+            max_value=3.0,
+            value=1.0,
+            step=0.1,
+            key="sim_elasticity",
+            help="Assumed demand sensitivity to price changes."
+        )
+
+    if price_change > 0:
+        st.info(
+            f"Scenario: Increase price by {price_change}%."
+        )
+
+    elif price_change < 0:
+        st.info(
+            f"Scenario: Reduce price by {abs(price_change)}%."
+        )
+
+    else:
+        st.info(
+            "Scenario: Maintain the current price."
+        )
+
+    if demand_elasticity < 1:
+        elasticity_type = "Inelastic Demand"
+
+    elif demand_elasticity == 1:
+        elasticity_type = "Unit Elastic Demand"
+
+    else:
+        elasticity_type = "Elastic Demand"
+
+    st.caption(
+        f"Demand Sensitivity: {elasticity_type}"
+    )
+
+    st.caption(
+        "Demand elasticity is a user-defined assumption, "
+        "not an estimate from the causal models."
+    )
+
+    st.divider()
+        # Revenue Simulation Engine
+    st.subheader("Simulated Business Performance")
+
+    price_change_decimal = price_change / 100
+
+    # Calculate simulated price
+    simulated_price = baseline_price * (
+        1 + price_change_decimal
+    )
+
+    # Calculate estimated demand
+    demand_multiplier = max(
+        0,
+        1 - demand_elasticity * price_change_decimal
+    )
+
+    simulated_units = baseline_units * demand_multiplier
+
+    # Calculate simulated revenue
+    simulated_revenue = simulated_price * simulated_units
+
+    # Calculate changes
+    revenue_difference = (
+        simulated_revenue - baseline_revenue
+    )
+
+    revenue_change_pct = (
+        revenue_difference / baseline_revenue
+    ) * 100
+
+    demand_change_pct = (
+        (simulated_units - baseline_units)
+        / baseline_units
+    ) * 100
+
+    # Dynamic KPI Cards
+    k1, k2, k3, k4 = st.columns(4)
+
+    k1.metric(
+        "Simulated Price",
+        f"₹{simulated_price:,.2f}",
+        f"{price_change:+.2f}%"
+    )
+
+    k2.metric(
+        "Estimated Units Sold",
+        f"{simulated_units:,.0f}",
+        f"{demand_change_pct:+.2f}%"
+    )
+
+    k3.metric(
+        "Estimated Revenue",
+        f"₹{simulated_revenue:,.2f}",
+        f"{revenue_change_pct:+.2f}%"
+    )
+
+    k4.metric(
+        "Revenue Difference",
+        f"₹{revenue_difference:,.2f}"
+    )
+
+    if revenue_change_pct > 0.000001:
+
+        st.success(
+            f"Under the selected assumptions, "
+            f"revenue increases by "
+            f"{revenue_change_pct:.2f}%."
+        )
+
+    elif revenue_change_pct < -0.000001:
+
+        st.warning(
+            f"Under the selected assumptions, "
+            f"revenue decreases by "
+            f"{abs(revenue_change_pct):.2f}%."
+        )
+
+    else:
+
+        st.info(
+            "Estimated revenue remains unchanged."
+        )
+
+    st.caption(
+        "Simulation uses a linear demand response "
+        "assumption and the selected historical baseline. "
+        "Results are hypothetical scenarios, not "
+        "validated forecasts or causal predictions."
+    )
+
+    st.divider()
+        # Revenue Comparison Chart
+    st.subheader("Historical vs Simulated Revenue")
+
+    revenue_comparison = pd.DataFrame({
+        "Scenario": [
+            "Historical Revenue",
+            "Simulated Revenue"
+        ],
+        "Revenue": [
+            baseline_revenue,
+            simulated_revenue
+        ]
+    })
+
+    revenue_fig = px.bar(
+        revenue_comparison,
+        x="Scenario",
+        y="Revenue",
+        color="Scenario",
+        text="Revenue",
+        title="Revenue Performance Comparison",
+        color_discrete_map={
+            "Historical Revenue": "#64748B",
+            "Simulated Revenue": "#10B981"
+        },
+        labels={
+            "Revenue": "Revenue (INR)"
+        }
+    )
+
+    revenue_fig.update_traces(
+        texttemplate="₹%{text:,.0f}",
+        textposition="outside",
+        cliponaxis=False,
+        width=0.45
+    )
+
+    revenue_fig.update_layout(
+        height=450,
+        showlegend=False,
+        xaxis_title=None,
+        yaxis_range=[
+            0,
+            max(baseline_revenue, simulated_revenue) * 1.20
+        ]
+    )
+
+    st.plotly_chart(
+        revenue_fig,
+        width="stretch"
+    )
+
+    st.subheader("Business Performance Comparison")
+
+    performance_comparison = pd.DataFrame({
+        "Metric": [
+            "Effective Price (INR)",
+            "Units Sold",
+            "Revenue (INR)"
+        ],
+        "Historical": [
+            baseline_price,
+            baseline_units,
+            baseline_revenue
+        ],
+        "Simulated": [
+            simulated_price,
+            simulated_units,
+            simulated_revenue
+        ],
+        "Change (%)": [
+            price_change,
+            demand_change_pct,
+            revenue_change_pct
+        ]
+    })
+
+    st.dataframe(
+        performance_comparison.style.format({
+            "Historical": "{:,.2f}",
+            "Simulated": "{:,.2f}",
+            "Change (%)": "{:+.2f}%"
+        }),
+        width="stretch",
+        hide_index=True
+    )
+
+    st.caption(
+        "Historical and simulated values use the same "
+        "selected market, product and historical period. "
+        "Simulated results depend on assumed demand elasticity."
+    )
+
+    st.divider()
+        # Multiple Pricing Scenario Comparison
+    st.subheader("Multiple Pricing Scenario Comparison")
+
+    st.markdown(
+        "Compare alternative pricing strategies "
+        "under the selected demand elasticity."
+    )
+
+    scenario_results = []
+
+    for change in range(-30, 31, 5):
+
+        change_decimal = change / 100
+
+        scenario_price = baseline_price * (
+            1 + change_decimal
+        )
+
+        scenario_units = baseline_units * max(
+            0,
+            1 - demand_elasticity * change_decimal
+        )
+
+        scenario_revenue = (
+            scenario_price * scenario_units
+        )
+
+        scenario_impact = (
+            (scenario_revenue - baseline_revenue)
+            / baseline_revenue
+        ) * 100
+
+        scenario_results.append({
+            "Price Change (%)": change,
+            "Estimated Price": scenario_price,
+            "Estimated Units": scenario_units,
+            "Estimated Revenue": scenario_revenue,
+            "Revenue Change (%)": scenario_impact
+        })
+
+    scenario_df = pd.DataFrame(scenario_results)
+
+    scenario_df["Impact"] = (
+        scenario_df["Revenue Change (%)"].apply(
+            lambda x: "Revenue Increase"
+            if x > 0.000001
+            else "Revenue Decrease"
+            if x < -0.000001
+            else "No Change"
+        )
+    )
+
+    scenario_fig = px.bar(
+        scenario_df,
+        x="Price Change (%)",
+        y="Revenue Change (%)",
+        color="Impact",
+        text="Revenue Change (%)",
+        title="Revenue Impact Across Pricing Scenarios",
+        color_discrete_map={
+            "Revenue Increase": "#10B981",
+            "Revenue Decrease": "#EF4444",
+            "No Change": "#64748B"
+        },
+        hover_data=[
+            "Estimated Price",
+            "Estimated Units",
+            "Estimated Revenue"
+        ]
+    )
+
+    scenario_fig.update_traces(
+        texttemplate="%{text:+.1f}%",
+        textposition="outside",
+        cliponaxis=False
+    )
+
+    scenario_fig.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="gray"
+    )
+
+    scenario_fig.update_layout(
+        height=500,
+        xaxis=dict(dtick=5),
+        legend_title_text="Revenue Impact"
+    )
+
+    st.plotly_chart(
+        scenario_fig,
+        width="stretch"
+    )
+
+    st.subheader("Detailed Scenario Comparison")
+
+    st.dataframe(
+        scenario_df.style.format({
+            "Price Change (%)": "{:+.0f}%",
+            "Estimated Price": "₹{:,.2f}",
+            "Estimated Units": "{:,.0f}",
+            "Estimated Revenue": "₹{:,.2f}",
+            "Revenue Change (%)": "{:+.2f}%"
+        }),
+        width="stretch",
+        hide_index=True
+    )
+
+    st.caption(
+        "All 13 scenarios use the same historical "
+        "baseline and selected demand elasticity. "
+        "Results are hypothetical and do not "
+        "represent validated revenue forecasts."
+    )
+
+    st.divider()
+        # Revenue Optimization Curve
+    st.subheader("Revenue Optimization Analysis")
+
+    st.markdown(
+        "Identify the highest-revenue pricing scenario "
+        "under the selected demand assumptions."
+    )
+
+    best_scenario = scenario_df.loc[
+        scenario_df["Estimated Revenue"].idxmax()
+    ]
+
+    best_price_change = best_scenario["Price Change (%)"]
+    best_price = best_scenario["Estimated Price"]
+    best_revenue = best_scenario["Estimated Revenue"]
+    best_revenue_change = best_scenario["Revenue Change (%)"]
+
+    opt1, opt2, opt3, opt4 = st.columns(4)
+
+    opt1.metric(
+        "Best Price Change",
+        f"{best_price_change:+.0f}%"
+    )
+
+    opt2.metric(
+        "Simulated Optimal Price",
+        f"₹{best_price:,.2f}"
+    )
+
+    opt3.metric(
+        "Maximum Scenario Revenue",
+        f"₹{best_revenue:,.2f}"
+    )
+
+    opt4.metric(
+        "Potential Revenue Change",
+        f"{best_revenue_change:+.2f}%"
+    )
+
+    optimization_fig = px.line(
+        scenario_df,
+        x="Price Change (%)",
+        y="Estimated Revenue",
+        markers=True,
+        title="Revenue Optimization Curve",
+        labels={
+            "Estimated Revenue": "Estimated Revenue (INR)"
+        }
+    )
+
+    optimization_fig.update_traces(
+        line_color="#38BDF8",
+        line_width=3,
+        marker_size=8
+    )
+
+    optimization_fig.add_scatter(
+        x=[best_price_change],
+        y=[best_revenue],
+        mode="markers+text",
+        name="Best Tested Scenario",
+        marker=dict(
+            color="#10B981",
+            size=16,
+            symbol="star"
+        ),
+        text=["Maximum Revenue"],
+        textposition="top center"
+    )
+
+    optimization_fig.add_hline(
+        y=baseline_revenue,
+        line_dash="dash",
+        line_color="gray",
+        annotation_text="Historical Revenue"
+    )
+
+    optimization_fig.update_layout(
+        height=500,
+        xaxis=dict(dtick=5),
+        hovermode="x unified"
+    )
+
+    st.plotly_chart(
+        optimization_fig,
+        width="stretch"
+    )
+
+    st.subheader("Pricing Scenario Insights")
+
+    if best_price_change > 0:
+
+        st.success(
+            f"Among the tested scenarios, increasing "
+            f"the price by {best_price_change:.0f}% "
+            f"produces the highest estimated revenue."
+        )
+
+    elif best_price_change < 0:
+
+        st.success(
+            f"Among the tested scenarios, reducing "
+            f"the price by {abs(best_price_change):.0f}% "
+            f"produces the highest estimated revenue."
+        )
+
+    else:
+
+        st.info(
+            "Maintaining the current price produces "
+            "the highest revenue among tested scenarios."
+        )
+
+    st.warning(
+        "This optimization is limited to 13 tested "
+        "scenarios between -30% and +30%. Results "
+        "depend on assumed demand elasticity and "
+        "do not represent a validated pricing recommendation."
+    )
+
+    st.divider()
+        # Download Pricing Simulation Reports
+    st.subheader("Download Pricing Simulation Reports")
+
+    st.markdown(
+        "Export pricing scenarios, business performance "
+        "and revenue optimization results."
+    )
+
+    simulation_report = pd.DataFrame([{
+        "Market": selected_market,
+        "Product": selected_product,
+        "Valid Historical Records": len(baseline_df),
+        "Historical Price": baseline_price,
+        "Historical Units": baseline_units,
+        "Historical Revenue": baseline_revenue,
+        "Price Change (%)": price_change,
+        "Assumed Demand Elasticity": demand_elasticity,
+        "Simulated Price": simulated_price,
+        "Estimated Units": simulated_units,
+        "Estimated Revenue": simulated_revenue,
+        "Revenue Difference": revenue_difference,
+        "Revenue Change (%)": revenue_change_pct,
+        "Best Tested Price Change (%)": best_price_change,
+        "Best Tested Price": best_price,
+        "Maximum Scenario Revenue": best_revenue,
+        "Maximum Revenue Change (%)": best_revenue_change,
+        "Method": "Linear demand response simulation",
+        "Limitation": "Hypothetical scenario, not a validated forecast"
+    }])
+
+    scenario_export = scenario_df.copy()
+
+    scenario_export.insert(
+        0, "Market", selected_market
+    )
+
+    scenario_export.insert(
+        1, "Product", selected_product
+    )
+
+    scenario_export["Assumed Demand Elasticity"] = (
+        demand_elasticity
+    )
+
+    scenario_export["Limitation"] = (
+        "Hypothetical scenario, not a validated forecast"
+    )
+
+    dl1, dl2, dl3 = st.columns(3)
+
+    with dl1:
+
+        st.download_button(
+            label="Download Simulation Report",
+            data=simulation_report.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Pricing_Simulation_Report.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with dl2:
+
+        st.download_button(
+            label="Download All Pricing Scenarios",
+            data=scenario_export.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Pricing_Scenario_Comparison.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with dl3:
+
+        st.download_button(
+            label="Download Performance Comparison",
+            data=performance_comparison.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Business_Performance_Comparison.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    st.caption(
+        "Reports are generated dynamically using "
+        "the selected market, product, price change "
+        "and assumed demand elasticity."
+    )
+
+    st.divider()
 # Remaining modules
 else:
     st.title(page)
