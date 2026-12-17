@@ -427,6 +427,379 @@ elif page == "Synthetic Control":
     )
 
     st.divider()
+        # Revenue Impact Trend Chart
+    st.subheader("Estimated Revenue Impact Trend")
+
+    impact_fig = px.line(
+        synthetic_df,
+        x="Date",
+        y="Estimated_Revenue_Lift",
+        title="Daily Estimated Revenue Impact",
+        labels={
+            "Estimated_Revenue_Lift": "Revenue Impact (INR)",
+            "Date": "Date"
+        }
+    )
+
+    impact_fig.update_traces(
+        line_color="#A855F7",
+        line_width=2
+    )
+
+    impact_fig.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="gray"
+    )
+
+    impact_fig.add_vline(
+        x=pd.Timestamp("2025-07-01").timestamp() * 1000,
+        line_dash="dash",
+        line_color="#F59E0B",
+        annotation_text="Pricing Intervention"
+    )
+
+    impact_fig.update_layout(
+        height=450,
+        hovermode="x unified"
+    )
+
+    st.plotly_chart(
+        impact_fig,
+        width="stretch"
+    )
+
+    st.caption(
+        "Positive values indicate revenue above the "
+        "synthetic baseline. Negative values indicate "
+        "revenue below the baseline. Pre-intervention "
+        "differences represent model fit errors."
+    )
+
+    st.divider()
+        # Donor Market Weights
+    st.subheader("Donor Market Weights")
+
+    donor_weights = pd.DataFrame({
+        "Market": [
+            "Bengaluru", "Ranchi", "Chennai",
+            "Surat", "Kochi", "Chandigarh",
+            "Nagpur", "Hyderabad", "Ahmedabad",
+            "Indore", "Kolkata", "Patna", "Jaipur"
+        ],
+        "Weight": [
+            22.31, 19.37, 13.20,
+            12.36, 7.51, 5.88,
+            5.10, 5.06, 3.54,
+            2.61, 2.48, 0.39, 0.17
+        ]
+    })
+
+    donor_fig = px.bar(
+        donor_weights,
+        x="Weight",
+        y="Market",
+        orientation="h",
+        color="Weight",
+        color_continuous_scale="Teal",
+        text="Weight",
+        title="Contribution of Donor Markets",
+        labels={"Weight": "Donor Weight (%)"}
+    )
+
+    donor_fig.update_traces(
+        texttemplate="%{text:.2f}%",
+        textposition="outside"
+    )
+
+    donor_fig.update_layout(
+        height=550,
+        yaxis_autorange="reversed",
+        coloraxis_showscale=False,
+        xaxis_range=[0, 26]
+    )
+
+    st.plotly_chart(
+        donor_fig,
+        width="stretch"
+    )
+
+    st.caption(
+        "Weights are taken from the model evaluation "
+        "report. Only donor markets with weights "
+        "above 0.1% are displayed."
+    )
+
+    st.divider()
+        # Leave-One-Out Sensitivity Analysis
+    st.subheader("Leave-One-Out Sensitivity Analysis")
+
+    baseline_impact = post_df[
+        "Estimated_Revenue_Lift"
+    ].mean()
+
+    loo_impact = (
+        post_df["Actual_Revenue"]
+        - post_df["LOO_Sensitivity_Counterfactual"]
+    ).mean()
+
+    impact_difference = abs(
+        loo_impact - baseline_impact
+    )
+
+    sensitivity_pct = (
+        impact_difference / abs(baseline_impact) * 100
+        if baseline_impact != 0
+        else float("nan")
+    )
+
+    s1, s2, s3 = st.columns(3)
+
+    s1.metric(
+        "Baseline Impact",
+        f"₹{baseline_impact:,.2f}"
+    )
+
+    s2.metric(
+        "Impact Without Bengaluru",
+        f"₹{loo_impact:,.2f}"
+    )
+
+    s3.metric(
+        "Estimate Variation",
+        f"{sensitivity_pct:.2f}%"
+    )
+
+    sensitivity_fig = px.line(
+        synthetic_df,
+        x="Date",
+        y=[
+            "Counterfactual_Revenue",
+            "LOO_Sensitivity_Counterfactual"
+        ],
+        title="Baseline vs Leave-One-Out Model",
+        labels={
+            "value": "Estimated Revenue (INR)",
+            "variable": "Model"
+        },
+        color_discrete_sequence=[
+            "#38BDF8",
+            "#F59E0B"
+        ]
+    )
+
+    sensitivity_fig.update_layout(
+        height=450,
+        hovermode="x unified"
+    )
+
+    st.plotly_chart(
+        sensitivity_fig,
+        width="stretch"
+    )
+
+    st.info(
+        "Removing Bengaluru tests sensitivity to "
+        "the highest-weight donor. Similar estimates "
+        "suggest limited dependence on this donor, "
+        "but do not establish overall causal validity."
+    )
+
+    st.divider()
+        # Placebo Test Visualization
+    st.subheader("In-Space Placebo Test")
+
+    placebo_columns = [
+        col for col in synthetic_df.columns
+        if col.startswith("Placebo_Effect_")
+    ]
+
+    placebo_fig = px.line(
+        synthetic_df,
+        x="Date",
+        y=placebo_columns,
+        title="Treated Effect vs Control Market Placebos",
+        labels={
+            "value": "Revenue Difference (INR)",
+            "variable": "Market"
+        }
+    )
+
+    placebo_fig.update_traces(
+        line_color="#94A3B8",
+        line_width=1,
+        opacity=0.25,
+        showlegend=False
+    )
+
+    placebo_fig.add_scatter(
+        x=synthetic_df["Date"],
+        y=synthetic_df["Estimated_Revenue_Lift"],
+        mode="lines",
+        name="Treated Cohort",
+        line=dict(
+            color="#10B981",
+            width=3
+        )
+    )
+
+    placebo_fig.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="gray"
+    )
+
+    placebo_fig.add_vline(
+        x=pd.Timestamp("2025-07-01").timestamp() * 1000,
+        line_dash="dash",
+        line_color="#F59E0B",
+        annotation_text="Pricing Intervention"
+    )
+
+    placebo_fig.update_layout(
+        height=500,
+        hovermode="closest"
+    )
+
+    st.plotly_chart(
+        placebo_fig,
+        width="stretch"
+    )
+
+    p1, p2, p3 = st.columns(3)
+
+    p1.metric("Post/Pre MSPE Ratio", "3.24")
+    p2.metric("Placebo Ranking", "1 of 17")
+    p3.metric("Permutation p-value", "0.059")
+
+    st.caption(
+        "Validation metrics are sourced from "
+        "the model evaluation report."
+    )
+
+    st.warning(
+        "The estimated effect is not statistically "
+        "significant at the 5% significance level."
+    )
+
+    st.divider()
+        # Model Evaluation Summary
+    st.subheader("Model Evaluation Summary")
+
+    pre_df = synthetic_df[
+        synthetic_df["Period"] == "Pre-Intervention"
+    ]
+
+    pre_mspe = (
+        pre_df["Estimated_Revenue_Lift"] ** 2
+    ).mean()
+
+    post_mspe = (
+        post_df["Estimated_Revenue_Lift"] ** 2
+    ).mean()
+
+    pre_rmse = pre_mspe ** 0.5
+
+    mspe_ratio = (
+        post_mspe / pre_mspe
+        if pre_mspe > 0
+        else float("nan")
+    )
+
+    evaluation_df = pd.DataFrame({
+        "Evaluation Metric": [
+            "Pre-Treatment MSPE",
+            "Post-Treatment MSPE",
+            "Pre-Treatment RMSE",
+            "Post/Pre MSPE Ratio",
+            "Permutation p-value",
+            "Leave-One-Out Variation",
+            "Statistical Significance (5%)"
+        ],
+        "Result": [
+            f"{pre_mspe:,.2f}",
+            f"{post_mspe:,.2f}",
+            f"₹{pre_rmse:,.2f}",
+            f"{mspe_ratio:.2f}",
+            "0.059",
+            f"{sensitivity_pct:.2f}%",
+            "Not Significant"
+        ]
+    })
+
+    st.dataframe(
+        evaluation_df,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.subheader("Business Interpretation")
+
+    st.markdown(
+        f"""
+        - **Estimated Daily Revenue Impact:**
+          ₹{revenue_impact:,.2f}
+
+        - **Estimated Revenue Lift:**
+          {revenue_lift:.2f}%
+
+        - **Sensitivity Variation:**
+          {sensitivity_pct:.2f}%
+
+        - **Recommendation:** Conduct further pricing
+          experiments before implementing the strategy
+          across all markets.
+        """
+    )
+
+    st.warning(
+        "The model suggests a negative revenue impact. "
+        "However, the evidence is not statistically "
+        "significant at the 5% level."
+    )
+
+    st.caption(
+        "MSPE, RMSE and sensitivity metrics are calculated "
+        "from the CSV. The permutation p-value is taken "
+        "from the model evaluation report."
+    )
+
+    st.divider()
+        # Download Synthetic Control Results
+    st.subheader("Download Analysis Results")
+
+    st.markdown(
+        "Download synthetic control results and "
+        "model evaluation metrics for further analysis."
+    )
+
+    download1, download2 = st.columns(2)
+
+    with download1:
+        st.download_button(
+            label="Download Synthetic Control Results",
+            data=synthetic_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="PriceIQ_Synthetic_Control_Results.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with download2:
+        st.download_button(
+            label="Download Model Evaluation Report",
+            data=evaluation_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="PriceIQ_Model_Evaluation.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    st.success(
+        "Synthetic Control analysis is ready for review."
+    )
 # Remaining modules
 else:
     st.title(page)
