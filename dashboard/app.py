@@ -297,6 +297,886 @@ elif page == "Dataset":
         "Intervention dates may be absent for "
         "control markets."
     )
+    
+    # Causal Analysis page
+elif page == "Causal Analysis":
+
+    st.title("Causal Inference Analysis")
+
+    st.markdown(
+        "Evaluate the estimated impact of algorithmic "
+        "pricing interventions on market revenue."
+    )
+
+    st.caption(
+        "Methods: Difference-in-Differences and "
+        "Double Machine Learning"
+    )
+
+    st.info(
+        "Displaying saved notebook results. "
+        "Exported model files are awaiting integration."
+    )
+
+    st.divider()
+
+    # Causal Model Results
+    did_effect = -20657.339752
+    original_dml = 148777.326295
+    revised_dml = -129185.965138
+    did_pvalue = 1.825791e-08
+
+    st.subheader("Causal Impact Overview")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric(
+        "DiD Treatment Effect",
+        f"₹{did_effect:,.2f}"
+    )
+
+    c2.metric(
+        "Original DML ATE",
+        f"₹{original_dml:,.2f}"
+    )
+
+    c3.metric(
+        "Revised DML ATE",
+        f"₹{revised_dml:,.2f}"
+    )
+
+    c4.metric(
+        "DiD P-value",
+        f"{did_pvalue:.2e}"
+    )
+
+    st.caption(
+        "Source: Algorithmic_Pricing_Analysis.ipynb. "
+        "Estimates are expressed in revenue currency units."
+    )
+
+    st.divider()
+
+    st.subheader("Analysis Coverage")
+
+    a1, a2, a3, a4 = st.columns(4)
+
+    a1.metric("Market-Day Observations", "13,303")
+    a2.metric("Total Markets", "20")
+    a3.metric("Treated Markets", "4")
+    a4.metric("Control Markets", "16")
+
+    st.caption(
+        "Treated Markets: Delhi, Mumbai, Lucknow and Pune."
+    )
+
+    st.warning(
+        "The models produce conflicting estimates. "
+        "Parallel trends and propensity overlap concerns "
+        "limit causal interpretation. Revised DML "
+        "inference is invalid due to a covariance warning."
+    )
+
+    st.divider()
+        # Causal Model Comparison Chart
+    st.subheader("Causal Model Comparison")
+
+    causal_comparison = pd.DataFrame({
+        "Model": [
+            "Difference-in-Differences",
+            "Original Linear DML",
+            "Revised Market-Level DML"
+        ],
+        "Estimated Effect": [
+            did_effect,
+            original_dml,
+            revised_dml
+        ],
+        "Validation Status": [
+            "Parallel trends concern",
+            "Identification and overlap concerns",
+            "Invalid statistical inference"
+        ]
+    })
+
+    causal_comparison["Direction"] = (
+        causal_comparison["Estimated Effect"]
+        .apply(
+            lambda x: "Positive Effect"
+            if x > 0 else "Negative Effect"
+        )
+    )
+
+    causal_fig = px.bar(
+        causal_comparison,
+        x="Model",
+        y="Estimated Effect",
+        color="Direction",
+        text="Estimated Effect",
+        hover_data=["Validation Status"],
+        title="Estimated Revenue Impact Across Models",
+        color_discrete_map={
+            "Positive Effect": "#10B981",
+            "Negative Effect": "#EF4444"
+        },
+        labels={
+            "Estimated Effect": "Revenue Impact (INR)"
+        }
+    )
+
+    causal_fig.update_traces(
+        texttemplate="₹%{text:,.0f}",
+        textposition="outside",
+        cliponaxis=False
+    )
+
+    causal_fig.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="gray"
+    )
+
+    causal_fig.update_layout(
+        height=500,
+        xaxis_title="Causal Model",
+        legend_title_text="Effect Direction",
+        yaxis_range=[-170000, 190000]
+    )
+
+    st.plotly_chart(
+        causal_fig,
+        width="stretch"
+    )
+
+    st.dataframe(
+        causal_comparison[
+            [
+                "Model",
+                "Estimated Effect",
+                "Validation Status"
+            ]
+        ],
+        width="stretch",
+        hide_index=True
+    )
+
+    st.warning(
+        "The models disagree on the direction and "
+        "magnitude of the estimated effect. These "
+        "estimates are not necessarily directly "
+        "comparable and should not be treated as "
+        "confirmed causal impacts."
+    )
+
+    st.divider()
+        # Difference-in-Differences Analysis
+    st.subheader("Difference-in-Differences Analysis")
+
+    did_se = 2233.701894
+    did_ci_lower = -25332.531547
+    did_ci_upper = -15982.147957
+    parallel_pvalue = 0.054932
+
+    d1, d2, d3 = st.columns(3)
+
+    d1.metric(
+        "Clustered Standard Error",
+        f"₹{did_se:,.2f}"
+    )
+
+    d2.metric(
+        "Parallel Trends P-value",
+        f"{parallel_pvalue:.4f}"
+    )
+
+    d3.metric(
+        "Confidence Level",
+        "95%"
+    )
+
+    st.caption(
+        f"95% Confidence Interval: "
+        f"₹{did_ci_lower:,.2f} to "
+        f"₹{did_ci_upper:,.2f}"
+    )
+
+    # Pre and Post Revenue Comparison
+    did_revenue = pd.DataFrame({
+        "Period": [
+            "Pre-Intervention",
+            "Post-Intervention",
+            "Pre-Intervention",
+            "Post-Intervention"
+        ],
+        "Market Group": [
+            "Treated Markets",
+            "Treated Markets",
+            "Control Markets",
+            "Control Markets"
+        ],
+        "Average Revenue": [
+            573079.28,
+            527655.39,
+            701802.30,
+            676343.32
+        ]
+    })
+
+    did_fig = px.line(
+        did_revenue,
+        x="Period",
+        y="Average Revenue",
+        color="Market Group",
+        markers=True,
+        title="Pre vs Post Intervention Revenue",
+        color_discrete_map={
+            "Treated Markets": "#10B981",
+            "Control Markets": "#38BDF8"
+        },
+        labels={
+            "Average Revenue": "Average Daily Revenue (INR)"
+        },
+        category_orders={
+            "Period": [
+                "Pre-Intervention",
+                "Post-Intervention"
+            ]
+        }
+    )
+
+    did_fig.update_traces(
+        line_width=3,
+        marker_size=12
+    )
+
+    did_fig.update_layout(
+        height=450,
+        hovermode="x unified",
+        legend_title_text="Market Group"
+    )
+
+    st.plotly_chart(
+        did_fig,
+        width="stretch"
+    )
+
+    st.dataframe(
+        did_revenue,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.warning(
+        "The DiD estimate is statistically significant "
+        "under the fitted model. However, the small "
+        "number of treated markets and parallel trends "
+        "concerns limit causal interpretation."
+    )
+
+    st.caption(
+        "Source: Saved notebook results. The chart "
+        "shows descriptive group averages, not the "
+        "adjusted regression treatment effect."
+    )
+
+    st.divider()
+        # Propensity Overlap Analysis
+    st.subheader("Propensity Score Overlap Analysis")
+
+    st.markdown(
+        "Evaluate common support between treated "
+        "and control observations."
+    )
+
+    overlap_lower = 0.135443
+    overlap_upper = 0.202669
+    control_overlap = 7.025743
+    treated_overlap = 36.578171
+
+    o1, o2, o3, o4 = st.columns(4)
+
+    o1.metric(
+        "Control Overlap",
+        f"{control_overlap:.2f}%"
+    )
+
+    o2.metric(
+        "Treated Overlap",
+        f"{treated_overlap:.2f}%"
+    )
+
+    o3.metric(
+        "Common Support Records",
+        "1,135"
+    )
+
+    o4.metric(
+        "Common Score Range",
+        f"{overlap_lower:.3f} - {overlap_upper:.3f}"
+    )
+
+    overlap_df = pd.DataFrame({
+        "Observation Group": [
+            "Control Observations",
+            "Treated Observations"
+        ],
+        "Within Common Support": [
+            control_overlap,
+            treated_overlap
+        ],
+        "Outside Common Support": [
+            100 - control_overlap,
+            100 - treated_overlap
+        ]
+    })
+
+    overlap_fig = px.bar(
+        overlap_df,
+        x="Observation Group",
+        y=[
+            "Within Common Support",
+            "Outside Common Support"
+        ],
+        title="Propensity Score Common Support",
+        barmode="stack",
+        color_discrete_sequence=[
+            "#10B981",
+            "#64748B"
+        ],
+        labels={
+            "value": "Observations (%)",
+            "variable": "Overlap Status"
+        }
+    )
+
+    overlap_fig.update_traces(
+        texttemplate="%{y:.2f}%",
+        textposition="inside"
+    )
+
+    overlap_fig.update_layout(
+        height=450,
+        yaxis_range=[0, 100],
+        legend_title_text="Overlap Status"
+    )
+
+    st.plotly_chart(
+        overlap_fig,
+        width="stretch"
+    )
+
+    st.subheader("Restricted Sample Diagnostic")
+
+    r1, r2, r3 = st.columns(3)
+
+    r1.metric("Original Observations", "13,303")
+    r2.metric("Restricted Observations", "1,135")
+    r3.metric("Retained Observations", "8.53%")
+
+    st.error(
+        "Limited propensity overlap indicates weak "
+        "common support. The restricted sample lacks "
+        "control pre-treatment observations and is "
+        "not suitable for causal interpretation."
+    )
+
+    st.caption(
+        "Source: Saved notebook propensity overlap "
+        "and restricted sample diagnostics."
+    )
+
+    st.divider()
+    
+        # CATE Distribution Analysis
+    st.subheader("CATE Distribution Analysis")
+
+    st.markdown(
+        "Explore heterogeneous treatment effect "
+        "estimates from the original Linear DML model."
+    )
+
+    positive_effects = 9902
+    negative_effects = 3401
+    total_effects = positive_effects + negative_effects
+
+    cate_mean = 148777.326295
+    cate_min = -390046.067308
+    cate_max = 702557.779673
+
+    ct1, ct2, ct3, ct4 = st.columns(4)
+
+    ct1.metric(
+        "Mean CATE",
+        f"₹{cate_mean:,.2f}"
+    )
+
+    ct2.metric(
+        "Estimated Effects",
+        f"{total_effects:,}"
+    )
+
+    ct3.metric(
+        "Positive Effects",
+        f"{positive_effects:,}"
+    )
+
+    ct4.metric(
+        "Negative Effects",
+        f"{negative_effects:,}"
+    )
+
+    cate_summary = pd.DataFrame({
+        "Effect Direction": [
+            "Positive Effects",
+            "Negative Effects"
+        ],
+        "Observations": [
+            positive_effects,
+            negative_effects
+        ]
+    })
+
+    cate_fig = px.pie(
+        cate_summary,
+        names="Effect Direction",
+        values="Observations",
+        hole=0.60,
+        title="Distribution of Estimated Effect Directions",
+        color="Effect Direction",
+        color_discrete_map={
+            "Positive Effects": "#10B981",
+            "Negative Effects": "#EF4444"
+        }
+    )
+
+    cate_fig.update_traces(
+        textposition="inside",
+        textinfo="percent+value"
+    )
+
+    cate_fig.update_layout(height=450)
+
+    st.plotly_chart(
+        cate_fig,
+        width="stretch"
+    )
+
+    st.subheader("Treatment Effect Statistics")
+
+    cate_statistics = pd.DataFrame({
+        "Statistic": [
+            "Mean",
+            "Standard Deviation",
+            "Minimum",
+            "25th Percentile",
+            "Median",
+            "75th Percentile",
+            "Maximum"
+        ],
+        "Estimated Effect (INR)": [
+            cate_mean,
+            194176.734032,
+            cate_min,
+            -5209.518335,
+            146763.019523,
+            287826.386060,
+            cate_max
+        ]
+    })
+
+    st.dataframe(
+        cate_statistics,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.warning(
+        "These CATE estimates come from the original "
+        "Linear DML model, which has identification "
+        "and propensity overlap concerns. Positive "
+        "estimates do not establish actual revenue gains."
+    )
+
+    st.caption(
+        "Source: Saved notebook outputs. Full CATE "
+        "distribution and market-level results will "
+        "be integrated when exported files are available."
+    )
+
+    st.divider()
+        # Market-wise CATE Analysis
+    st.subheader("Market-wise CATE Analysis")
+
+    st.markdown(
+        "Compare estimated treatment effects "
+        "across individual markets."
+    )
+
+    causal_output_path = (
+        Path(__file__).resolve().parent.parent
+        / "causal_inference"
+        / "outputs"
+    )
+
+    cate_file = (
+        causal_output_path
+        / "Complete_CATE_Results.xlsx"
+    )
+
+    if cate_file.exists():
+
+        try:
+            market_cate = pd.read_excel(cate_file)
+
+            required_columns = [
+                "Market_Name",
+                "Treatment_Effect"
+            ]
+
+            if all(
+                col in market_cate.columns
+                for col in required_columns
+            ):
+
+                market_cate["Treatment_Effect"] = (
+                    pd.to_numeric(
+                        market_cate["Treatment_Effect"],
+                        errors="coerce"
+                    )
+                )
+
+                market_summary = (
+                    market_cate
+                    .dropna(subset=required_columns)
+                    .groupby("Market_Name", as_index=False)
+                    ["Treatment_Effect"]
+                    .mean()
+                    .sort_values(
+                        "Treatment_Effect",
+                        ascending=False
+                    )
+                )
+
+                market_summary["Direction"] = (
+                    market_summary["Treatment_Effect"]
+                    .apply(
+                        lambda x: "Positive" if x > 0
+                        else "Negative" if x < 0
+                        else "Neutral"
+                    )
+                )
+
+                market_cate_fig = px.bar(
+                    market_summary,
+                    x="Treatment_Effect",
+                    y="Market_Name",
+                    color="Direction",
+                    orientation="h",
+                    title="Average Estimated CATE by Market",
+                    color_discrete_map={
+                        "Positive": "#10B981",
+                        "Negative": "#EF4444",
+                        "Neutral": "#64748B"
+                    },
+                    labels={
+                        "Treatment_Effect": "Mean CATE (INR)",
+                        "Market_Name": "Market"
+                    }
+                )
+
+                market_cate_fig.update_layout(
+                    height=650,
+                    yaxis_autorange="reversed"
+                )
+
+                st.plotly_chart(
+                    market_cate_fig,
+                    width="stretch"
+                )
+
+                st.dataframe(
+                    market_summary,
+                    width="stretch",
+                    hide_index=True
+                )
+
+                st.warning(
+                    "Market-level estimates are derived "
+                    "from the original DML model and "
+                    "remain subject to identification "
+                    "and overlap limitations."
+                )
+
+            else:
+                st.error(
+                    "Required CATE columns are missing."
+                )
+
+        except Exception as e:
+            st.error(f"CATE loading failed: {e}")
+
+    else:
+        st.info(
+            "Market-wise CATE results are awaiting "
+            "the exported model output file."
+        )
+
+        st.caption(
+            "Expected file: "
+            "causal_inference/outputs/"
+            "Complete_CATE_Results.xlsx"
+        )
+
+    st.divider()
+        # Causal DAG Visualization
+    st.subheader("Causal DAG Visualization")
+
+    st.markdown(
+        "Explore the assumed causal relationships "
+        "between pricing interventions, market "
+        "conditions and revenue outcomes."
+    )
+
+    dag_path = (
+        causal_output_path / "Causal_DAG.png"
+    )
+
+    if dag_path.exists():
+
+        try:
+            st.image(
+                str(dag_path),
+                caption="Causal Directed Acyclic Graph",
+                width="stretch"
+            )
+
+            st.caption(
+                "Source: Causal Inference model output."
+            )
+
+            st.info(
+                "The DAG represents assumed causal "
+                "relationships. It does not independently "
+                "prove causality."
+            )
+
+        except Exception as e:
+            st.error(f"DAG loading failed: {e}")
+
+    else:
+
+        st.info(
+            "Causal DAG visualization is awaiting "
+            "the exported model image."
+        )
+
+        st.caption(
+            "Expected file: "
+            "causal_inference/outputs/Causal_DAG.png"
+        )
+
+    st.divider()
+        # Causal Model Validation Summary
+    st.subheader("Causal Model Validation Summary")
+
+    st.markdown(
+        "Evaluate statistical reliability, robustness "
+        "and identification limitations across models."
+    )
+
+    validation_summary = pd.DataFrame({
+        "Model": [
+            "Original Revenue DiD",
+            "Log Revenue DiD",
+            "Original Linear DML",
+            "Revised Market-Level DML",
+            "Placebo DiD",
+            "Overlap-Restricted DiD"
+        ],
+        "Estimated Effect": [
+            -20657.339752,
+            -0.046793,
+            148777.326295,
+            -129185.965138,
+            -6268.530930,
+            -38712.091711
+        ],
+        "Effect Unit": [
+            "INR",
+            "Log Revenue",
+            "INR",
+            "INR",
+            "INR",
+            "INR"
+        ],
+        "P-value": [
+            "1.83e-08",
+            "1.93e-15",
+            "Not validated",
+            "Invalid inference",
+            "0.001032",
+            "0.098294"
+        ],
+        "Validation Status": [
+            "Parallel trends concern",
+            "Log-scale robustness check",
+            "Identification and overlap concerns",
+            "Covariance warning",
+            "Significant placebo effect",
+            "Rank-deficient sample"
+        ]
+    })
+
+    st.dataframe(
+        validation_summary,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.divider()
+
+    # Placebo Test
+    st.subheader("Placebo Test Analysis")
+
+    p1, p2, p3 = st.columns(3)
+
+    p1.metric(
+        "Placebo Treatment Effect",
+        "-₹6,268.53"
+    )
+
+    p2.metric(
+        "Placebo P-value",
+        "0.001032"
+    )
+
+    p3.metric(
+        "Placebo Intervention Date",
+        "01 Jan 2025"
+    )
+
+    st.warning(
+        "The significant placebo effect indicates "
+        "potential pre-existing trends or model "
+        "misspecification before the actual intervention."
+    )
+
+    st.divider()
+
+    # Final Causal Interpretation
+    st.subheader("Final Causal Interpretation")
+
+    st.markdown("""
+    - **Difference-in-Differences:** Negative estimated
+      revenue impact, with parallel trends concerns.
+
+    - **Original DML:** Positive estimated impact,
+      but weak propensity overlap limits reliability.
+
+    - **Revised DML:** Negative estimated impact,
+      with invalid statistical inference.
+
+    - **Placebo Test:** Significant pre-intervention
+      effect raises identification concerns.
+
+    - **Restricted Sample:** Insufficient common support
+      and rank-deficient regression design.
+    """)
+
+    st.warning(
+        "The available evidence does not establish "
+        "a reliable causal effect of the pricing "
+        "intervention. Further model validation "
+        "is required before business deployment."
+    )
+
+    st.caption(
+        "Source: Final Model Validation Summary "
+        "from saved causal inference notebook outputs."
+    )
+
+    st.divider()
+        # Download Causal Analysis Results
+    st.subheader("Download Causal Analysis Reports")
+
+    st.markdown(
+        "Export model estimates, validation results "
+        "and diagnostic summaries for further analysis."
+    )
+
+    download_col1, download_col2 = st.columns(2)
+
+    with download_col1:
+
+        st.download_button(
+            label="Download Model Comparison",
+            data=causal_comparison.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Causal_Model_Comparison.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+        st.download_button(
+            label="Download DiD Revenue Analysis",
+            data=did_revenue.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="DiD_Revenue_Analysis.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+        st.download_button(
+            label="Download Propensity Overlap",
+            data=overlap_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Propensity_Overlap_Summary.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with download_col2:
+
+        st.download_button(
+            label="Download CATE Statistics",
+            data=cate_statistics.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="CATE_Statistics.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+        st.download_button(
+            label="Download Model Validation",
+            data=validation_summary.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Causal_Model_Validation.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+        st.download_button(
+            label="Download CATE Effect Summary",
+            data=cate_summary.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="CATE_Effect_Summary.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    st.caption(
+        "Reports are generated from the available "
+        "saved notebook summaries. Full model output "
+        "files are pending integration."
+    )
+
+    st.divider()
 # Synthetic Control page
 elif page == "Synthetic Control":
 
