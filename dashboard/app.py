@@ -37,6 +37,30 @@ try:
 except Exception as e:
     st.error(f"Dataset loading failed: {e}")
     st.stop()
+    
+    # Synthetic Control dataset path
+SYNTHETIC_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "outputs"
+    / "synthetic_results.csv"
+)
+
+
+# Load Synthetic Control results
+@st.cache_data
+def load_synthetic_data():
+    synthetic_df = pd.read_csv(SYNTHETIC_PATH)
+
+    synthetic_df["Date"] = pd.to_datetime(
+        synthetic_df["Date"],
+        errors="coerce"
+    )
+
+    synthetic_df = synthetic_df.sort_values(
+        "Date"
+    ).reset_index(drop=True)
+
+    return synthetic_df
 
 # Sidebar navigation
 st.sidebar.title("📊 PriceIQ")
@@ -273,7 +297,136 @@ elif page == "Dataset":
         "Intervention dates may be absent for "
         "control markets."
     )
+# Synthetic Control page
+elif page == "Synthetic Control":
 
+    st.title("Synthetic Control Analysis")
+
+    st.markdown(
+        "Compare actual revenue with estimated "
+        "counterfactual revenue after the pricing intervention."
+    )
+
+    try:
+        synthetic_df = load_synthetic_data()
+    except Exception as e:
+        st.error(f"Synthetic data loading failed: {e}")
+        st.stop()
+
+    st.success("Synthetic Control Model Connected")
+
+    st.caption(
+        "Treated Markets: Delhi, Mumbai, Lucknow and Pune"
+    )
+
+    st.caption(
+        "Intervention Date: 1 July 2025"
+    )
+
+    post_df = synthetic_df[
+        synthetic_df["Period"] == "Post-Intervention"
+    ].copy()
+
+    if post_df.empty:
+        st.warning("Post-intervention data is unavailable.")
+        st.stop()
+
+    actual_revenue = post_df["Actual_Revenue"].mean()
+
+    counterfactual_revenue = (
+        post_df["Counterfactual_Revenue"].mean()
+    )
+
+    revenue_impact = (
+        post_df["Estimated_Revenue_Lift"].mean()
+    )
+
+    revenue_lift = (
+        revenue_impact / counterfactual_revenue * 100
+        if counterfactual_revenue != 0
+        else float("nan")
+    )
+
+    st.divider()
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Avg. Actual Revenue",
+        f"₹{actual_revenue:,.2f}"
+    )
+
+    col2.metric(
+        "Avg. Synthetic Revenue",
+        f"₹{counterfactual_revenue:,.2f}"
+    )
+
+    col3.metric(
+        "Estimated Daily Impact",
+        f"₹{revenue_impact:,.2f}"
+    )
+
+    col4.metric(
+        "Revenue Lift",
+        f"{revenue_lift:.2f}%"
+    )
+
+    st.caption(
+        "Post-intervention daily averages for the "
+        "treated market cohort. Results are model estimates."
+    )
+
+    st.divider()
+    
+    
+    
+    
+    
+        # Actual vs Synthetic Revenue Chart
+    st.subheader("Actual vs Synthetic Revenue")
+
+    synthetic_fig = px.line(
+        synthetic_df,
+        x="Date",
+        y=[
+            "Actual_Revenue",
+            "Counterfactual_Revenue"
+        ],
+        title="Revenue Comparison Over Time",
+        labels={
+            "value": "Revenue (INR)",
+            "variable": "Revenue Type"
+        },
+        color_discrete_sequence=[
+            "#10B981",
+            "#38BDF8"
+        ]
+    )
+
+    synthetic_fig.add_vline(
+        x=pd.Timestamp("2025-07-01").timestamp() * 1000,
+        line_dash="dash",
+        line_color="#F59E0B",
+        annotation_text="Pricing Intervention"
+    )
+
+    synthetic_fig.update_layout(
+        hovermode="x unified",
+        height=500,
+        legend_title_text="Revenue Type"
+    )
+
+    st.plotly_chart(
+        synthetic_fig,
+        width="stretch"
+    )
+
+    st.caption(
+        "The dashed line represents the pricing "
+        "intervention on 1 July 2025."
+    )
+
+    st.divider()
 # Remaining modules
 else:
     st.title(page)
