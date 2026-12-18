@@ -2387,6 +2387,364 @@ elif page == "Pricing Simulator":
     )
 
     st.divider()
+    # Model Validation page
+elif page == "Model Validation":
+
+    st.title("Combined Model Validation")
+
+    st.markdown(
+        "Evaluate the reliability, robustness and "
+        "limitations of causal inference and "
+        "synthetic control models."
+    )
+
+    st.caption(
+        "PriceIQ | Algorithmic Pricing Engine | Group 12"
+    )
+
+    st.divider()
+
+    st.subheader("Model Validation Overview")
+
+    v1, v2, v3, v4 = st.columns(4)
+
+    v1.metric(
+        "Model Frameworks",
+        "3"
+    )
+
+    v2.metric(
+        "Total Markets",
+        "20"
+    )
+
+    v3.metric(
+        "Treated Markets",
+        "4"
+    )
+
+    v4.metric(
+        "Control Markets",
+        "16"
+    )
+
+    st.divider()
+
+    st.subheader("Model Reliability Assessment")
+
+    validation_overview = pd.DataFrame({
+        "Model": [
+            "Difference-in-Differences",
+            "Double Machine Learning",
+            "Synthetic Control"
+        ],
+        "Primary Concern": [
+            "Parallel trends and significant placebo effect",
+            "Weak overlap and conflicting estimates",
+            "Placebo p-value above 0.05"
+        ],
+        "Validation Status": [
+            "Further Validation Required",
+            "Not Validated",
+            "Limited Statistical Evidence"
+        ]
+    })
+
+    st.dataframe(
+        validation_overview,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.warning(
+        "The available model results do not establish "
+        "a confirmed causal impact. Further validation "
+        "is required before production deployment."
+    )
+
+    st.divider()
+    st.subheader("Combined Model Performance Comparison")
+
+    try:
+        validation_synthetic = load_synthetic_data()
+
+        validation_post = validation_synthetic[
+            validation_synthetic["Period"] == "Post-Intervention"
+        ]
+
+        scm_effect = validation_post[
+            "Estimated_Revenue_Lift"
+        ].mean()
+
+    except Exception:
+        scm_effect = float("nan")
+
+    model_comparison = pd.DataFrame({
+        "Model": [
+            "Difference-in-Differences",
+            "Original Linear DML",
+            "Revised Market-Level DML",
+            "Synthetic Control"
+        ],
+        "Estimated Impact": [
+            -20657.34,
+            148777.33,
+            -129185.97,
+            scm_effect
+        ],
+        "Reliability": [
+            "Pre-trend Concern",
+            "Weak Overlap",
+            "Invalid Inference",
+            "Limited Evidence"
+        ]
+    })
+
+    comparison_fig = px.bar(
+        model_comparison,
+        x="Model",
+        y="Estimated Impact",
+        color="Reliability",
+        title="Estimated Revenue Impact by Model",
+        labels={
+            "Estimated Impact": "Estimated Impact (INR)"
+        },
+        color_discrete_sequence=[
+            "#F59E0B",
+            "#EF4444",
+            "#DC2626",
+            "#3B82F6"
+        ]
+    )
+
+    comparison_fig.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color="gray"
+    )
+
+    st.plotly_chart(
+        comparison_fig,
+        width="stretch"
+    )
+
+    st.dataframe(
+        model_comparison.style.format({
+            "Estimated Impact": "₹{:,.2f}"
+        }),
+        width="stretch",
+        hide_index=True
+    )
+
+    st.info(
+        "These estimates use different model assumptions "
+        "and estimands. They should not be interpreted "
+        "as directly equivalent or confirmed causal effects."
+    )
+
+    st.divider()
+    st.subheader("Statistical Significance Analysis")
+
+    significance_df = pd.DataFrame({
+        "Model / Test": [
+            "Revenue DiD",
+            "Log Revenue DiD",
+            "Parallel Trends Test",
+            "Placebo DiD",
+            "Overlap-Restricted DiD",
+            "Synthetic Control Placebo",
+            "Original Linear DML",
+            "Revised Market-Level DML"
+        ],
+        "P-Value": [
+            1.825791e-08,
+            1.926382e-15,
+            0.054932,
+            0.001032,
+            0.098293,
+            0.059,
+            None,
+            None
+        ]
+    })
+
+    significance_df["Statistical Status"] = (
+        significance_df["P-Value"].apply(
+            lambda p: "Unavailable / Not Validated"
+            if pd.isna(p)
+            else (
+                "Significant"
+                if p < 0.05
+                else "Not Significant"
+            )
+        )
+    )
+
+    st.dataframe(
+        significance_df.style.format({
+            "P-Value": "{:.4g}"
+        }, na_rep="N/A"),
+        width="stretch",
+        hide_index=True
+    )
+
+    st.caption(
+        "Statistical significance threshold: 0.05"
+    )
+
+    st.divider()
+
+    st.subheader("Robustness Diagnostics")
+
+    r1, r2, r3 = st.columns(3)
+
+    r1.metric("Parallel Trends P-Value", "0.0549")
+    r2.metric("Placebo DiD P-Value", "0.0010")
+    r3.metric("SCM Placebo P-Value", "0.059")
+
+    st.warning(
+        "The significant DiD placebo effect raises "
+        "concerns about causal identification. "
+        "Synthetic Control is not statistically "
+        "significant at the 5% level."
+    )
+
+    st.info(
+        "Statistical significance alone does not "
+        "establish a reliable causal relationship."
+    )
+
+    st.divider()
+    st.subheader("Model Reliability Scorecard")
+
+    reliability_df = pd.DataFrame({
+        "Model": [
+            "Difference-in-Differences",
+            "Original Linear DML",
+            "Revised Market-Level DML",
+            "Synthetic Control"
+        ],
+        "Strength": [
+            "Statistically significant estimate",
+            "Captures treatment heterogeneity",
+            "Market-level cross-fitting",
+            "Counterfactual revenue estimation"
+        ],
+        "Limitation": [
+            "Significant placebo and pre-trend concerns",
+            "Weak propensity overlap",
+            "Invalid statistical inference",
+            "Limited statistical significance"
+        ],
+        "Decision Readiness": [
+            "Further Validation Required",
+            "Exploratory Only",
+            "Not Validated",
+            "Exploratory Only"
+        ]
+    })
+
+    st.dataframe(
+        reliability_df,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.divider()
+
+    st.subheader("Business Recommendations")
+
+    b1, b2 = st.columns(2)
+
+    with b1:
+        st.success("Recommended Actions")
+
+        st.markdown("""
+        - Monitor pricing performance across markets.
+        - Conduct controlled pricing experiments.
+        - Improve treatment and control group overlap.
+        - Validate demand elasticity assumptions.
+        - Monitor revenue and sales continuously.
+        """)
+
+    with b2:
+        st.warning("Actions to Avoid")
+
+        st.markdown("""
+        - Avoid immediate large-scale price changes.
+        - Do not rely on a single model estimate.
+        - Avoid treating simulations as forecasts.
+        - Do not ignore significant placebo effects.
+        - Avoid deployment without further validation.
+        """)
+
+    st.divider()
+
+    st.subheader("Final Model Validation Verdict")
+
+    st.warning(
+        "Further Validation Required Before "
+        "Production Deployment"
+    )
+
+    st.markdown(
+        "The current analytical framework provides "
+        "valuable exploratory insights into pricing "
+        "performance. However, additional experiments "
+        "and robustness checks are required before "
+        "implementing automated pricing decisions."
+    )
+
+    st.divider()
+    st.subheader("Download Model Validation Reports")
+
+    st.markdown(
+        "Export model comparison, statistical results "
+        "and reliability assessments for further analysis."
+    )
+
+    d1, d2, d3 = st.columns(3)
+
+    with d1:
+        st.download_button(
+            label="Download Model Comparison",
+            data=model_comparison.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Combined_Model_Comparison.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with d2:
+        st.download_button(
+            label="Download Statistical Report",
+            data=significance_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Statistical_Validation_Report.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with d3:
+        st.download_button(
+            label="Download Reliability Report",
+            data=reliability_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Model_Reliability_Report.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    st.caption(
+        "Reports contain available model estimates "
+        "and validation diagnostics. Results should "
+        "not be treated as confirmed causal effects."
+    )
+
+    st.divider()
 # Remaining modules
 else:
     st.title(page)
