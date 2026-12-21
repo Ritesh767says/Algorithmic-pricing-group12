@@ -62,6 +62,44 @@ def load_synthetic_data():
 
     return synthetic_df
 
+# Causal inference output files
+CAUSAL_OUTPUT_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "causal_inference"
+    / "outputs"
+)
+
+@st.cache_data
+def load_causal_results():
+    results = {}
+
+    files = {
+        "did": "Difference_in_Differences_Results.xlsx",
+        "robustness": "DiD_Robustness_Results.xlsx",
+        "parallel_trends": "Parallel_Trends_Results.xlsx",
+        "overlap": "Propensity_Overlap_Results.xlsx",
+        "restricted_sample": "Restricted_Sample_Diagnostic.xlsx",
+        "placebo": "Placebo_DiD_Results.xlsx",
+        "validation": "Final_Model_Validation_Summary.xlsx",
+        "cate_market": "CATE_By_Market.xlsx",
+        "cate_complete": "Complete_CATE_Results.xlsx",
+        "model_comparison": "DML_DiD_Model_Comparison.xlsx"
+    }
+
+    for key, filename in files.items():
+        file_path = CAUSAL_OUTPUT_PATH / filename
+
+        if not file_path.is_file():
+            raise FileNotFoundError(
+                f"Missing causal result file: {filename}"
+            )
+
+        results[key] = pd.read_excel(file_path)
+
+    return results
+
+
+
 # Sidebar navigation
 st.sidebar.title("📊 PriceIQ")
 st.sidebar.caption("Algorithmic Pricing Engine")
@@ -321,10 +359,52 @@ elif page == "Causal Analysis":
     st.divider()
 
     # Causal Model Results
-    did_effect = -20657.339752
-    original_dml = 148777.326295
-    revised_dml = -129185.965138
-    did_pvalue = 1.825791e-08
+   
+    try:
+        causal_results = load_causal_results()
+
+        did_metrics = (
+            causal_results["did"]
+            .set_index("Metric")["Value"]
+        )
+
+        model_results = (
+            causal_results["validation"]
+            .set_index("Model")
+        )
+
+        did_effect = float(
+            did_metrics["DiD Treatment Effect"]
+        )
+
+        did_pvalue = float(
+            did_metrics["Clustered P-value"]
+        )
+
+        original_dml = float(
+            model_results.loc[
+                "Original Linear DML",
+                "Treatment_Effect"
+            ]
+        )
+
+        revised_dml = float(
+            model_results.loc[
+                "Revised Market-Level DML",
+                "Treatment_Effect"
+            ]
+        )
+
+        st.success(
+            "Causal Inference Excel Results Connected"
+        )
+
+    except Exception as e:
+        st.error(
+            f"Causal result loading failed: {e}"
+        )
+        st.stop()
+
 
     st.subheader("Causal Impact Overview")
 
@@ -472,10 +552,30 @@ elif page == "Causal Analysis":
         # Difference-in-Differences Analysis
     st.subheader("Difference-in-Differences Analysis")
 
-    did_se = 2233.701894
-    did_ci_lower = -25332.531547
-    did_ci_upper = -15982.147957
-    parallel_pvalue = 0.054932
+   
+    did_se = float(
+        did_metrics["Clustered Standard Error"]
+    )
+
+    did_ci_lower = float(
+        did_metrics["Confidence Interval Lower"]
+    )
+
+    did_ci_upper = float(
+        did_metrics["Confidence Interval Upper"]
+    )
+
+    parallel_results = (
+        causal_results["parallel_trends"]
+        .set_index("Test")
+    )
+
+    parallel_pvalue = float(
+        parallel_results.loc[
+            "Initial clustered test",
+            "P_Value"
+        ]
+    )
 
     d1, d2, d3 = st.columns(3)
 
@@ -615,10 +715,85 @@ elif page == "Causal Analysis":
         f"{overlap_lower:.3f} - {overlap_upper:.3f}"
     )
 
+    
+    st.divider()
+    st.subheader("Propensity Score Overlap Analysis")
+
+    overlap_metrics = (
+        causal_results["overlap"]
+        .set_index("Metric")["Value"]
+    )
+
+    overlap_lower = float(
+        overlap_metrics["Common Range Lower Limit"]
+    )
+
+    overlap_upper = float(
+        overlap_metrics["Common Range Upper Limit"]
+    )
+
+    control_count = int(
+        overlap_metrics[
+            "Control Observations in Common Range"
+        ]
+    )
+
+    treated_count = int(
+        overlap_metrics[
+            "Treated Observations in Common Range"
+        ]
+    )
+
+    control_overlap = float(
+        overlap_metrics["Control Overlap Percentage"]
+    )
+
+    treated_overlap = float(
+        overlap_metrics["Treated Overlap Percentage"]
+    )
+
+    total_retained = control_count + treated_count
+
+    total_observations = int(
+        did_metrics["Number of Observations"]
+    )
+
+    retained_percentage = (
+        total_retained / total_observations * 100
+        if total_observations > 0 else 0
+    )
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Control Overlap",
+        f"{control_overlap:.2f}%"
+    )
+
+    col2.metric(
+        "Treated Overlap",
+        f"{treated_overlap:.2f}%"
+    )
+
+    col3.metric(
+        "Retained Observations",
+        f"{total_retained:,}"
+    )
+
+    col4.metric(
+        "Sample Retained",
+        f"{retained_percentage:.2f}%"
+    )
+
+    st.info(
+        f"Common propensity score range: "
+        f"{overlap_lower:.4f} to {overlap_upper:.4f}"
+    )
+
     overlap_df = pd.DataFrame({
         "Observation Group": [
-            "Control Observations",
-            "Treated Observations"
+            "Control",
+            "Treated"
         ],
         "Within Common Support": [
             control_overlap,
@@ -637,25 +812,19 @@ elif page == "Causal Analysis":
             "Within Common Support",
             "Outside Common Support"
         ],
-        title="Propensity Score Common Support",
         barmode="stack",
-        color_discrete_sequence=[
-            "#10B981",
-            "#64748B"
-        ],
+        title="Propensity Score Common Support",
+        color_discrete_map={
+            "Within Common Support": "#10B981",
+            "Outside Common Support": "#EF4444"
+        },
         labels={
             "value": "Observations (%)",
             "variable": "Overlap Status"
         }
     )
 
-    overlap_fig.update_traces(
-        texttemplate="%{y:.2f}%",
-        textposition="inside"
-    )
-
     overlap_fig.update_layout(
-        height=450,
         yaxis_range=[0, 100],
         legend_title_text="Overlap Status"
     )
@@ -665,27 +834,29 @@ elif page == "Causal Analysis":
         width="stretch"
     )
 
-    st.subheader("Restricted Sample Diagnostic")
-
-    r1, r2, r3 = st.columns(3)
-
-    r1.metric("Original Observations", "13,303")
-    r2.metric("Restricted Observations", "1,135")
-    r3.metric("Retained Observations", "8.53%")
-
-    st.error(
-        "Limited propensity overlap indicates weak "
-        "common support. The restricted sample lacks "
-        "control pre-treatment observations and is "
-        "not suitable for causal interpretation."
+    st.dataframe(
+        overlap_df.round(2),
+        width="stretch",
+        hide_index=True
     )
 
-    st.caption(
-        "Source: Saved notebook propensity overlap "
-        "and restricted sample diagnostics."
+    st.warning(
+        "Limited propensity score overlap indicates "
+        "weak comparability between treated and "
+        "control observations. DML estimates should "
+        "not be interpreted as confirmed causal effects."
     )
 
-    st.divider()
+    st.download_button(
+        label="Download Propensity Overlap Report",
+        data=overlap_df.to_csv(
+            index=False
+        ).encode("utf-8-sig"),
+        file_name="Propensity_Overlap_Report.csv",
+        mime="text/csv",
+        key="download_dynamic_overlap"
+    )
+
     
         # CATE Distribution Analysis
     st.subheader("CATE Distribution Analysis")
@@ -725,16 +896,33 @@ elif page == "Causal Analysis":
         f"{negative_effects:,}"
     )
 
+   
+    cate_data = causal_results["cate_complete"].copy()
+
+    cate_effects = pd.to_numeric(
+        cate_data["Treatment_Effect"],
+        errors="coerce"
+    ).dropna()
+
+    cate_total = len(cate_effects)
+
+    cate_positive = int((cate_effects > 0).sum())
+    cate_negative = int((cate_effects < 0).sum())
+    cate_zero = int((cate_effects == 0).sum())
+
     cate_summary = pd.DataFrame({
         "Effect Direction": [
-            "Positive Effects",
-            "Negative Effects"
+            "Positive",
+            "Negative",
+            "Zero"
         ],
         "Observations": [
-            positive_effects,
-            negative_effects
+            cate_positive,
+            cate_negative,
+            cate_zero
         ]
     })
+
 
     cate_fig = px.pie(
         cate_summary,
@@ -763,8 +951,10 @@ elif page == "Causal Analysis":
 
     st.subheader("Treatment Effect Statistics")
 
+   
     cate_statistics = pd.DataFrame({
         "Statistic": [
+            "Total Observations",
             "Mean",
             "Standard Deviation",
             "Minimum",
@@ -774,15 +964,17 @@ elif page == "Causal Analysis":
             "Maximum"
         ],
         "Estimated Effect (INR)": [
-            cate_mean,
-            194176.734032,
-            cate_min,
-            -5209.518335,
-            146763.019523,
-            287826.386060,
-            cate_max
+            cate_total,
+            cate_effects.mean(),
+            cate_effects.std(),
+            cate_effects.min(),
+            cate_effects.quantile(0.25),
+            cate_effects.median(),
+            cate_effects.quantile(0.75),
+            cate_effects.max()
         ]
     })
+
 
     st.dataframe(
         cate_statistics,
@@ -818,116 +1010,110 @@ elif page == "Causal Analysis":
         / "outputs"
     )
 
-    cate_file = (
-        causal_output_path
-        / "Complete_CATE_Results.xlsx"
+ 
+    st.divider()
+    st.subheader("Market-wise CATE Analysis")
+
+    market_cate = causal_results["cate_market"].copy()
+
+    market_cate = market_cate.rename(columns={
+        "Market_Name": "Market",
+        "mean": "Average Effect",
+        "median": "Median Effect",
+        "std": "Standard Deviation",
+        "count": "Observations"
+    })
+
+    market_cate = market_cate.sort_values(
+        "Average Effect",
+        ascending=False
     )
 
-    if cate_file.exists():
+    col1, col2, col3 = st.columns(3)
 
-        try:
-            market_cate = pd.read_excel(cate_file)
+    col1.metric(
+        "Total Markets",
+        market_cate["Market"].nunique()
+    )
 
-            required_columns = [
-                "Market_Name",
-                "Treatment_Effect"
-            ]
+    col2.metric(
+        "Highest Estimated Effect",
+        market_cate.iloc[0]["Market"]
+    )
 
-            if all(
-                col in market_cate.columns
-                for col in required_columns
-            ):
+    col3.metric(
+        "Lowest Estimated Effect",
+        market_cate.iloc[-1]["Market"]
+    )
 
-                market_cate["Treatment_Effect"] = (
-                    pd.to_numeric(
-                        market_cate["Treatment_Effect"],
-                        errors="coerce"
-                    )
-                )
+    selected_cate_markets = st.multiselect(
+        "Select Markets for CATE Analysis",
+        options=market_cate["Market"].tolist(),
+        default=market_cate["Market"].tolist(),
+        key="cate_market_filter"
+    )
 
-                market_summary = (
-                    market_cate
-                    .dropna(subset=required_columns)
-                    .groupby("Market_Name", as_index=False)
-                    ["Treatment_Effect"]
-                    .mean()
-                    .sort_values(
-                        "Treatment_Effect",
-                        ascending=False
-                    )
-                )
+    filtered_cate = market_cate[
+        market_cate["Market"].isin(selected_cate_markets)
+    ].copy()
 
-                market_summary["Direction"] = (
-                    market_summary["Treatment_Effect"]
-                    .apply(
-                        lambda x: "Positive" if x > 0
-                        else "Negative" if x < 0
-                        else "Neutral"
-                    )
-                )
-
-                market_cate_fig = px.bar(
-                    market_summary,
-                    x="Treatment_Effect",
-                    y="Market_Name",
-                    color="Direction",
-                    orientation="h",
-                    title="Average Estimated CATE by Market",
-                    color_discrete_map={
-                        "Positive": "#10B981",
-                        "Negative": "#EF4444",
-                        "Neutral": "#64748B"
-                    },
-                    labels={
-                        "Treatment_Effect": "Mean CATE (INR)",
-                        "Market_Name": "Market"
-                    }
-                )
-
-                market_cate_fig.update_layout(
-                    height=650,
-                    yaxis_autorange="reversed"
-                )
-
-                st.plotly_chart(
-                    market_cate_fig,
-                    width="stretch"
-                )
-
-                st.dataframe(
-                    market_summary,
-                    width="stretch",
-                    hide_index=True
-                )
-
-                st.warning(
-                    "Market-level estimates are derived "
-                    "from the original DML model and "
-                    "remain subject to identification "
-                    "and overlap limitations."
-                )
-
-            else:
-                st.error(
-                    "Required CATE columns are missing."
-                )
-
-        except Exception as e:
-            st.error(f"CATE loading failed: {e}")
+    if filtered_cate.empty:
+        st.warning("Please select at least one market.")
 
     else:
-        st.info(
-            "Market-wise CATE results are awaiting "
-            "the exported model output file."
+        cate_market_fig = px.bar(
+            filtered_cate,
+            x="Average Effect",
+            y="Market",
+            orientation="h",
+            color="Average Effect",
+            color_continuous_scale="RdYlGn",
+            color_continuous_midpoint=0,
+            title="Estimated Treatment Effect by Market",
+            hover_data=[
+                "Median Effect",
+                "Standard Deviation",
+                "Observations"
+            ]
         )
 
-        st.caption(
-            "Expected file: "
-            "causal_inference/outputs/"
-            "Complete_CATE_Results.xlsx"
+        cate_market_fig.update_layout(
+            height=max(450, len(filtered_cate) * 32),
+            yaxis={"categoryorder": "total ascending"},
+            xaxis_title="Estimated Treatment Effect (INR)",
+            yaxis_title="Market"
         )
 
-    st.divider()
+        st.plotly_chart(
+            cate_market_fig,
+            width="stretch"
+        )
+
+        st.subheader("Market-level CATE Results")
+
+        st.dataframe(
+            filtered_cate.round(2),
+            width="stretch",
+            hide_index=True
+        )
+
+        st.download_button(
+            label="Download Market-wise CATE Results",
+            data=filtered_cate.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="Market_Wise_CATE_Results.csv",
+            mime="text/csv",
+            key="download_market_cate"
+        )
+
+    st.warning(
+        "Market-level CATE estimates are exploratory. "
+        "They should not be treated as confirmed causal "
+        "effects because of model identification and "
+        "propensity overlap limitations."
+    )
+
         # Causal DAG Visualization
     st.subheader("Causal DAG Visualization")
 
@@ -984,48 +1170,42 @@ elif page == "Causal Analysis":
         "and identification limitations across models."
     )
 
-    validation_summary = pd.DataFrame({
-        "Model": [
-            "Original Revenue DiD",
-            "Log Revenue DiD",
-            "Original Linear DML",
-            "Revised Market-Level DML",
-            "Placebo DiD",
-            "Overlap-Restricted DiD"
-        ],
-        "Estimated Effect": [
-            -20657.339752,
-            -0.046793,
-            148777.326295,
-            -129185.965138,
-            -6268.530930,
-            -38712.091711
-        ],
-        "Effect Unit": [
-            "INR",
-            "Log Revenue",
-            "INR",
-            "INR",
-            "INR",
-            "INR"
-        ],
-        "P-value": [
-            "1.83e-08",
-            "1.93e-15",
-            "Not validated",
-            "Invalid inference",
-            "0.001032",
-            "0.098294"
-        ],
-        "Validation Status": [
-            "Parallel trends concern",
-            "Log-scale robustness check",
-            "Identification and overlap concerns",
-            "Covariance warning",
-            "Significant placebo effect",
-            "Rank-deficient sample"
-        ]
-    })
+   
+    validation_summary = (
+        causal_results["validation"].copy()
+    )
+
+    validation_summary["Effect Unit"] = (
+        validation_summary["Model"].apply(
+            lambda model: "Log Revenue"
+            if model == "Log Revenue DiD"
+            else "INR"
+        )
+    )
+
+    validation_summary = validation_summary.rename(
+        columns={
+            "Treatment_Effect": "Estimated Effect",
+            "P_Value": "P-value",
+            "Interpretation": "Validation Status"
+        }
+    )
+
+    validation_summary["P-value"] = (
+        validation_summary["P-value"].apply(
+            lambda value: f"{value:.6g}"
+            if pd.notna(value)
+            else "Not Validated"
+        )
+    )
+
+    validation_summary = validation_summary[[
+        "Model",
+        "Estimated Effect",
+        "Effect Unit",
+        "P-value",
+        "Validation Status"
+    ]]
 
     st.dataframe(
         validation_summary,
@@ -2479,26 +2659,50 @@ elif page == "Model Validation":
     except Exception:
         scm_effect = float("nan")
 
-    model_comparison = pd.DataFrame({
-        "Model": [
-            "Difference-in-Differences",
-            "Original Linear DML",
-            "Revised Market-Level DML",
-            "Synthetic Control"
-        ],
-        "Estimated Impact": [
-            -20657.34,
-            148777.33,
-            -129185.97,
-            scm_effect
-        ],
-        "Reliability": [
-            "Pre-trend Concern",
-            "Weak Overlap",
-            "Invalid Inference",
-            "Limited Evidence"
-        ]
-    })
+   
+    try:
+        validation_results = load_causal_results()
+
+        validation_models = (
+            validation_results["validation"]
+            .set_index("Model")
+        )
+
+        model_comparison = pd.DataFrame({
+            "Model": [
+                "Difference-in-Differences",
+                "Original Linear DML",
+                "Revised Market-Level DML",
+                "Synthetic Control"
+            ],
+            "Estimated Impact": [
+                float(validation_models.loc[
+                    "Original Revenue DiD",
+                    "Treatment_Effect"
+                ]),
+                float(validation_models.loc[
+                    "Original Linear DML",
+                    "Treatment_Effect"
+                ]),
+                float(validation_models.loc[
+                    "Revised Market-Level DML",
+                    "Treatment_Effect"
+                ]),
+                scm_effect
+            ],
+            "Reliability": [
+                "Pre-trend Concern",
+                "Weak Overlap",
+                "Invalid Inference",
+                "Limited Evidence"
+            ]
+        })
+
+    except Exception as e:
+        st.error(f"Model validation loading failed: {e}")
+        st.stop()
+
+
 
     comparison_fig = px.bar(
         model_comparison,
@@ -2545,6 +2749,12 @@ elif page == "Model Validation":
     st.divider()
     st.subheader("Statistical Significance Analysis")
 
+    
+    parallel_validation = (
+        validation_results["parallel_trends"]
+        .set_index("Test")
+    )
+
     significance_df = pd.DataFrame({
         "Model / Test": [
             "Revenue DiD",
@@ -2557,16 +2767,37 @@ elif page == "Model Validation":
             "Revised Market-Level DML"
         ],
         "P-Value": [
-            1.825791e-08,
-            1.926382e-15,
-            0.054932,
-            0.001032,
-            0.098293,
+            validation_models.loc[
+                "Original Revenue DiD", "P_Value"
+            ],
+            validation_models.loc[
+                "Log Revenue DiD", "P_Value"
+            ],
+            parallel_validation.loc[
+                "Initial clustered test", "P_Value"
+            ],
+            validation_models.loc[
+                "Placebo DiD", "P_Value"
+            ],
+            validation_models.loc[
+                "Overlap-Restricted DiD", "P_Value"
+            ],
             0.059,
-            None,
-            None
+            validation_models.loc[
+                "Original Linear DML", "P_Value"
+            ],
+            validation_models.loc[
+                "Revised Market-Level DML", "P_Value"
+            ]
         ]
     })
+
+    significance_df["P-Value"] = pd.to_numeric(
+        significance_df["P-Value"],
+        errors="coerce"
+    )
+
+
 
     significance_df["Statistical Status"] = (
         significance_df["P-Value"].apply(
@@ -2947,9 +3178,42 @@ elif page == "Final Report":
         "and synthetic control models."
     )
 
-    report_did = -20657.339752
-    report_dml = 148777.326295
-    report_revised_dml = -129185.965138
+   
+    try:
+        report_causal = load_causal_results()
+
+        report_models = (
+            report_causal["validation"]
+            .set_index("Model")
+        )
+
+        report_did = float(
+            report_models.loc[
+                "Original Revenue DiD",
+                "Treatment_Effect"
+            ]
+        )
+
+        report_dml = float(
+            report_models.loc[
+                "Original Linear DML",
+                "Treatment_Effect"
+            ]
+        )
+
+        report_revised_dml = float(
+            report_models.loc[
+                "Revised Market-Level DML",
+                "Treatment_Effect"
+            ]
+        )
+
+        st.success("Causal Model Results Connected")
+
+    except Exception as e:
+        st.error(f"Executive report loading failed: {e}")
+        st.stop()
+
 
     r1, r2, r3 = st.columns(3)
 
