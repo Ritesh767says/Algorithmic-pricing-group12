@@ -3249,6 +3249,165 @@ elif page == "Final Report":
     )
 
     st.divider()
+    
+    st.subheader("Download Executive Reports")
+
+    st.markdown(
+        "Download consolidated business findings, "
+        "model estimates and strategic recommendations."
+    )
+
+    executive_report = f"""
+PRICEIQ - EXECUTIVE PRICING INTELLIGENCE REPORT
+================================================
+
+Organization: Zaalima Development
+Project: Algorithmic Pricing Engine
+Team: Group 12
+
+DATASET SUMMARY
+------------------------------------------------
+Total Records: {len(df):,}
+Total Markets: {df["Market_Name"].nunique()}
+Total Products: {df["Product_Name"].nunique()}
+
+BUSINESS PERFORMANCE
+------------------------------------------------
+Total Revenue: INR {report_revenue:,.2f}
+Total Units Sold: {report_units:,.0f}
+Average Selling Price: INR {report_avg_price:,.2f}
+Highest Revenue Market: {top_market}
+Best Selling Product: {top_product}
+
+CAUSAL INFERENCE RESULTS
+------------------------------------------------
+DiD Estimated Effect: INR {report_did:,.2f}
+Original DML Effect: INR {report_dml:,.2f}
+Revised DML Effect: INR {report_revised_dml:,.2f}
+
+SYNTHETIC CONTROL RESULTS
+------------------------------------------------
+Average Actual Revenue: INR {report_actual:,.2f}
+Average Synthetic Revenue: INR {report_counterfactual:,.2f}
+Estimated Daily Impact: INR {report_scm_effect:,.2f}
+Revenue Lift: {report_scm_lift:.2f}%
+Placebo P-value: 0.059
+
+STRATEGIC RECOMMENDATIONS
+------------------------------------------------
+{recommendations_df.to_string(index=False)}
+
+MODEL LIMITATIONS
+------------------------------------------------
+1. Parallel trends and placebo test concerns.
+2. Conflicting DML model estimates.
+3. Limited treatment overlap.
+4. Synthetic control is not significant at 5%.
+5. Pricing simulation uses assumed elasticity.
+6. Product costs and profit margins are unavailable.
+
+FINAL CONCLUSION
+------------------------------------------------
+The dashboard supports exploratory pricing analysis
+and business decision-making. Further causal
+validation is required before automated deployment.
+
+PROJECT TEAM
+------------------------------------------------
+Sailada Darshan - Data Collection and Cleaning
+MD Sameer - Causal Inference and Double ML
+Nimmathota Pranay - Synthetic Control
+Ritesh - Dashboard Development and Integration
+
+GITHUB REPOSITORY
+------------------------------------------------
+https://github.com/Ritesh767says/Algorithmic-pricing-group12
+"""
+
+    executive_report = executive_report.replace(
+        "nan", "N/A"
+    )
+
+    revenue_export_df = pd.DataFrame({
+        "Metric": [
+            "DiD Estimated Effect",
+            "Original DML Effect",
+            "Revised DML Effect",
+            "Average Actual Revenue",
+            "Average Synthetic Revenue",
+            "Estimated Daily SCM Impact",
+            "SCM Revenue Lift"
+        ],
+        "Value": [
+            report_did,
+            report_dml,
+            report_revised_dml,
+            report_actual,
+            report_counterfactual,
+            report_scm_effect,
+            report_scm_lift
+        ],
+        "Unit": [
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "Percentage"
+        ],
+        "Interpretation": [
+            "Parallel trends and placebo concerns",
+            "Exploratory estimate",
+            "Inference not validated",
+            "Treated cohort daily average",
+            "Estimated counterfactual daily average",
+            "Not significant at 5% level",
+            "Estimated percentage impact"
+        ]
+    })
+
+    download1, download2, download3 = st.columns(3)
+
+    with download1:
+        st.download_button(
+            label="Download Executive Report",
+            data=executive_report.encode("utf-8"),
+            file_name="PriceIQ_Executive_Report.txt",
+            mime="text/plain",
+            width="stretch"
+        )
+
+    with download2:
+        st.download_button(
+            label="Download Revenue Impact",
+            data=revenue_export_df.to_csv(
+                index=False,
+                na_rep="N/A"
+            ).encode("utf-8-sig"),
+            file_name="PriceIQ_Revenue_Impact.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    with download3:
+        st.download_button(
+            label="Download Recommendations",
+            data=recommendations_df.to_csv(
+                index=False
+            ).encode("utf-8-sig"),
+            file_name="PriceIQ_Recommendations.csv",
+            mime="text/csv",
+            width="stretch"
+        )
+
+    st.caption(
+        "Downloaded reports contain available business "
+        "findings, model estimates and documented limitations."
+    )
+
+    st.divider()
+
 
 # Remaining modules
 else:
