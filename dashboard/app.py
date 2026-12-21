@@ -2745,6 +2745,511 @@ elif page == "Model Validation":
     )
 
     st.divider()
+    # Final Executive Report page
+elif page == "Final Report":
+
+    st.title("Executive Pricing Intelligence Report")
+
+    st.markdown(
+        "A consolidated business report covering "
+        "pricing performance, causal inference, "
+        "synthetic control and strategic recommendations."
+    )
+
+    st.caption(
+        "PriceIQ | Algorithmic Pricing Engine | Group 12"
+    )
+
+    st.divider()
+
+    st.subheader("Project Overview")
+
+    st.markdown("""
+    **Project:** Causal Inference & Synthetic Control
+    Engine for Algorithmic Pricing
+
+    **Organization:** Zaalima Development
+
+    **Domain:** Data Analytics
+
+    **Team:** Group 12
+
+    **Objective:** Evaluate the impact of pricing
+    interventions on revenue and support data-driven
+    pricing decisions.
+    """)
+
+    st.divider()
+
+    st.subheader("Dataset Summary")
+
+    e1, e2, e3, e4 = st.columns(4)
+
+    e1.metric(
+        "Total Records",
+        f"{len(df):,}"
+    )
+
+    e2.metric(
+        "Total Markets",
+        df["Market_Name"].nunique()
+    )
+
+    e3.metric(
+        "Total Products",
+        df["Product_Name"].nunique()
+    )
+
+    e4.metric(
+        "Analytical Frameworks",
+        "3"
+    )
+
+    st.divider()
+
+    st.subheader("Executive Summary")
+
+    st.markdown("""
+    This project evaluates algorithmic pricing
+    interventions using three analytical frameworks:
+
+    - Difference-in-Differences (DiD)
+    - Double Machine Learning (DML)
+    - Synthetic Control Method (SCM)
+
+    The dashboard combines historical pricing
+    analytics, counterfactual revenue estimation,
+    model validation and interactive pricing
+    simulations.
+    """)
+
+    st.warning(
+        "Current results provide exploratory business "
+        "insights. Further causal validation is required "
+        "before automated pricing deployment."
+    )
+
+    st.divider()
+    st.subheader("Key Business Findings")
+
+    report_revenue = df["Revenue"].sum(min_count=1)
+    report_units = df["Units_Sold"].sum(min_count=1)
+    report_avg_price = df["Selling_Price"].mean()
+
+    report_market = (
+        df.groupby("Market_Name")["Revenue"]
+        .sum(min_count=1)
+        .dropna()
+        .sort_values(ascending=False)
+    )
+
+    report_product = (
+        df.groupby("Product_Name")["Units_Sold"]
+        .sum(min_count=1)
+        .dropna()
+        .sort_values(ascending=False)
+    )
+
+    top_market = (
+        report_market.index[0]
+        if not report_market.empty else "N/A"
+    )
+
+    top_product = (
+        report_product.index[0]
+        if not report_product.empty else "N/A"
+    )
+
+    k1, k2, k3 = st.columns(3)
+
+    k1.metric(
+        "Total Revenue",
+        f"₹{report_revenue / 10000000:,.2f} Cr"
+    )
+
+    k2.metric(
+        "Total Units Sold",
+        f"{report_units:,.0f}"
+    )
+
+    k3.metric(
+        "Average Selling Price",
+        f"₹{report_avg_price:,.2f}"
+    )
+
+    st.divider()
+
+    k4, k5 = st.columns(2)
+
+    k4.metric("Highest Revenue Market", top_market)
+    k5.metric("Best Selling Product", top_product)
+
+    st.subheader("Business Performance Highlights")
+
+    market_summary = report_market.head(5).reset_index()
+
+    market_report_fig = px.bar(
+        market_summary,
+        x="Revenue",
+        y="Market_Name",
+        orientation="h",
+        title="Top 5 Markets by Revenue",
+        color="Revenue",
+        color_continuous_scale="Teal"
+    )
+
+    market_report_fig.update_layout(
+        yaxis=dict(autorange="reversed")
+    )
+
+    product_summary = report_product.head(5).reset_index()
+
+    product_report_fig = px.bar(
+        product_summary,
+        x="Units_Sold",
+        y="Product_Name",
+        orientation="h",
+        title="Top 5 Products by Units Sold",
+        color="Units_Sold",
+        color_continuous_scale="Blues"
+    )
+
+    product_report_fig.update_layout(
+        yaxis=dict(autorange="reversed")
+    )
+
+    chart1, chart2 = st.columns(2)
+
+    with chart1:
+        st.plotly_chart(
+            market_report_fig,
+            width="stretch"
+        )
+
+    with chart2:
+        st.plotly_chart(
+            product_report_fig,
+            width="stretch"
+        )
+
+    st.caption(
+        "Business findings are calculated from the "
+        "complete available dataset. Missing values "
+        "are excluded from the relevant calculations."
+    )
+
+    st.divider()
+    
+    st.subheader("Revenue Impact Summary")
+
+    st.markdown(
+        "Estimated revenue effects from causal inference "
+        "and synthetic control models."
+    )
+
+    report_did = -20657.339752
+    report_dml = 148777.326295
+    report_revised_dml = -129185.965138
+
+    r1, r2, r3 = st.columns(3)
+
+    r1.metric(
+        "DiD Estimated Effect",
+        f"₹{report_did:,.2f}"
+    )
+
+    r2.metric(
+        "Original DML Effect",
+        f"₹{report_dml:,.2f}"
+    )
+
+    r3.metric(
+        "Revised DML Effect",
+        f"₹{report_revised_dml:,.2f}"
+    )
+
+    st.caption(
+        "Based on saved causal model results. "
+        "DML inference requires further validation. "
+        "These estimates are not directly equivalent."
+    )
+
+    st.divider()
+
+    st.subheader("Synthetic Control Revenue Impact")
+
+    report_scm_effect = float("nan")
+    report_scm_lift = float("nan")
+    report_actual = float("nan")
+    report_counterfactual = float("nan")
+
+    try:
+        report_scm = load_synthetic_data()
+
+        report_post = report_scm[
+            report_scm["Period"] == "Post-Intervention"
+        ]
+
+        if report_post.empty:
+            raise ValueError(
+                "Post-intervention records unavailable."
+            )
+
+        report_actual = report_post[
+            "Actual_Revenue"
+        ].mean()
+
+        report_counterfactual = report_post[
+            "Counterfactual_Revenue"
+        ].mean()
+
+        report_scm_effect = report_post[
+            "Estimated_Revenue_Lift"
+        ].mean()
+
+        if report_counterfactual != 0:
+            report_scm_lift = (
+                report_scm_effect /
+                report_counterfactual * 100
+            )
+
+        s1, s2, s3, s4 = st.columns(4)
+
+        s1.metric(
+            "Avg. Actual Revenue",
+            f"₹{report_actual:,.2f}"
+        )
+
+        s2.metric(
+            "Avg. Synthetic Revenue",
+            f"₹{report_counterfactual:,.2f}"
+        )
+
+        s3.metric(
+            "Estimated Daily Impact",
+            f"₹{report_scm_effect:,.2f}"
+        )
+
+        s4.metric(
+            "Revenue Lift",
+            f"{report_scm_lift:.2f}%"
+        )
+
+        report_revenue_comparison = pd.DataFrame({
+            "Revenue Type": [
+                "Actual Revenue",
+                "Synthetic Revenue"
+            ],
+            "Revenue": [
+                report_actual,
+                report_counterfactual
+            ]
+        })
+
+        report_impact_fig = px.bar(
+            report_revenue_comparison,
+            x="Revenue Type",
+            y="Revenue",
+            color="Revenue Type",
+            text_auto=".2s",
+            title="Actual vs Counterfactual Revenue",
+            color_discrete_sequence=[
+                "#10B981",
+                "#3B82F6"
+            ]
+        )
+
+        report_impact_fig.update_layout(
+            showlegend=False
+        )
+
+        st.plotly_chart(
+            report_impact_fig,
+            width="stretch"
+        )
+
+        st.caption(
+            "Post-intervention daily averages "
+            "for the treated market cohort."
+        )
+
+    except Exception as e:
+        st.warning(
+            f"Synthetic results unavailable: {e}"
+        )
+
+    st.warning(
+        "Synthetic control placebo p-value is "
+        "approximately 0.059. The estimated impact "
+        "is not statistically significant at the 5% "
+        "level. DiD and DML estimates also have "
+        "important identification limitations."
+    )
+
+    st.divider()
+
+    st.subheader("Strategic Business Recommendations")
+
+    st.markdown(
+        "Recommended business actions based on "
+        "pricing analysis and model validation."
+    )
+
+    recommendations_df = pd.DataFrame({
+        "Strategic Area": [
+            "Pricing Strategy",
+            "Revenue Optimization",
+            "Market Segmentation",
+            "Controlled Experiments",
+            "Model Improvement",
+            "Performance Monitoring"
+        ],
+        "Recommendation": [
+            "Avoid immediate large-scale price changes.",
+            "Evaluate pricing scenarios before implementation.",
+            "Analyze market-specific demand and revenue patterns.",
+            "Conduct randomized A/B pricing experiments.",
+            "Improve treatment overlap and causal identification.",
+            "Continuously monitor revenue, demand and pricing KPIs."
+        ],
+        "Priority": [
+            "High",
+            "High",
+            "Medium",
+            "High",
+            "High",
+            "High"
+        ]
+    })
+
+    st.dataframe(
+        recommendations_df,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.divider()
+
+    st.subheader("Key Model Limitations")
+
+    l1, l2 = st.columns(2)
+
+    with l1:
+
+        st.markdown("#### Causal Inference")
+
+        st.warning(
+            "DiD results have parallel trends and "
+            "placebo test concerns."
+        )
+
+        st.warning(
+            "Original and revised DML estimates "
+            "show conflicting directions."
+        )
+
+        st.warning(
+            "Limited treatment overlap affects "
+            "causal identification."
+        )
+
+    with l2:
+
+        st.markdown("#### Synthetic Control & Simulation")
+
+        st.warning(
+            "Synthetic control results are not "
+            "statistically significant at the 5% level."
+        )
+
+        st.warning(
+            "Pricing simulations depend on "
+            "user-defined elasticity assumptions."
+        )
+
+        st.warning(
+            "Revenue optimization does not include "
+            "product costs or profit margins."
+        )
+
+    st.divider()
+
+    st.subheader("Future Scope")
+
+    st.markdown("""
+    - Improve causal identification using additional data.
+    - Validate price elasticity using controlled experiments.
+    - Incorporate product costs and profit margins.
+    - Develop market-specific pricing strategies.
+    - Introduce automated model monitoring.
+    - Validate models before production deployment.
+    """)
+
+    st.divider()
+
+    st.subheader("Final Project Conclusion")
+
+    st.markdown("""
+    The PriceIQ Algorithmic Pricing Engine combines
+    historical business analytics, causal inference,
+    synthetic control, model validation and interactive
+    pricing simulations into a unified decision-support
+    dashboard.
+
+    The project demonstrates how analytical models can
+    support pricing strategy evaluation, revenue analysis
+    and business decision-making.
+
+    However, the current model estimates should be
+    interpreted as exploratory findings rather than
+    confirmed causal effects.
+    """)
+
+    st.info(
+        "Final Recommendation: Use the dashboard for "
+        "exploratory pricing analysis and controlled "
+        "business experiments. Further validation is "
+        "required before automated pricing deployment."
+    )
+
+    st.divider()
+
+    st.subheader("Project Team")
+
+    team_df = pd.DataFrame({
+        "Team Member": [
+            "Sailada Darshan",
+            "MD Sameer",
+            "Nimmathota Pranay",
+            "Ritesh"
+        ],
+        "Responsibility": [
+            "Data Collection and Cleaning",
+            "Causal Inference and Double ML",
+            "Synthetic Control and Evaluation",
+            "Dashboard Development and Integration"
+        ]
+    })
+
+    st.dataframe(
+        team_df,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.markdown(
+        "[View Project on GitHub]"
+        "(https://github.com/Ritesh767says/"
+        "Algorithmic-pricing-group12)"
+    )
+
+    st.caption(
+        "Developed by Group 12 | "
+        "Data Analytics | Zaalima Development"
+    )
+
+    st.divider()
+
 # Remaining modules
 else:
     st.title(page)
