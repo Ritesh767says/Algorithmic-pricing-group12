@@ -600,6 +600,76 @@ elif page == "Causal Analysis":
         f"₹{did_ci_upper:,.2f}"
     )
 
+    # Parallel Trends and Revenue Gap Analysis
+    st.divider()
+    st.subheader("Pre-Treatment Diagnostic Analysis")
+
+    st.markdown(
+        "Evaluate historical revenue patterns before "
+        "the pricing intervention."
+    )
+
+    parallel_graph_path = (
+        CAUSAL_OUTPUT_PATH
+        / "Pre_Treatement_Parallel_Trends.png.jpeg"
+    )
+
+    revenue_gap_path = (
+        CAUSAL_OUTPUT_PATH
+        / "Pre_Treatement_Revenue_Gap.png.jpeg"
+    )
+
+    graph_col1, graph_col2 = st.columns(2)
+
+    with graph_col1:
+
+        st.markdown("**Parallel Trends Analysis**")
+
+        if parallel_graph_path.is_file():
+
+            st.image(
+                str(parallel_graph_path),
+                caption="Pre-Treatment Parallel Trends",
+                width="stretch"
+            )
+
+        else:
+            st.warning("Parallel trends image unavailable.")
+
+    with graph_col2:
+
+        st.markdown("**Revenue Gap Analysis**")
+
+        if revenue_gap_path.is_file():
+
+            st.image(
+                str(revenue_gap_path),
+                caption="Pre-Treatment Revenue Gap",
+                width="stretch"
+            )
+
+        else:
+            st.warning("Revenue gap image unavailable.")
+
+    st.caption(
+        "Source: Sameer's Causal Inference Model Outputs."
+    )
+
+    st.metric(
+        "Parallel Trends P-value",
+        f"{parallel_pvalue:.4f}"
+    )
+
+    st.warning(
+        "A non-significant parallel trends test does not "
+        "prove that the parallel trends assumption holds. "
+        "The significant placebo result also raises "
+        "concerns about causal identification."
+    )
+
+    st.divider()
+
+
     # Pre and Post Revenue Comparison
     did_revenue = pd.DataFrame({
         "Period": [
@@ -659,6 +729,38 @@ elif page == "Causal Analysis":
         did_fig,
         width="stretch"
     )
+
+    st.divider()
+    st.subheader("Daily Revenue Trend Analysis")
+
+    daily_revenue_path = (
+        CAUSAL_OUTPUT_PATH
+        / "Daily_Revenue_Trend.png.jpeg"
+    )
+
+    if daily_revenue_path.is_file():
+
+        st.image(
+            str(daily_revenue_path),
+            caption="Daily Revenue Trend - Causal Model Output",
+            width="stretch"
+        )
+
+        st.caption(
+            "Source: Sameer's Causal Inference Analysis."
+        )
+
+        st.info(
+            "This chart provides a descriptive view of "
+            "historical revenue trends. Revenue changes "
+            "alone do not establish causal effects."
+        )
+
+    else:
+        st.warning(
+            "Daily revenue trend image is unavailable."
+        )
+
 
     st.dataframe(
         did_revenue,
@@ -834,11 +936,49 @@ elif page == "Causal Analysis":
         width="stretch"
     )
 
-    st.dataframe(
-        overlap_df.round(2),
-        width="stretch",
-        hide_index=True
+   
+    # Original Propensity Score Overlap Visualization
+    st.divider()
+    st.subheader("Treatment Propensity Score Distribution")
+
+    st.markdown(
+        "Examine the overlap between treated and control "
+        "observations using the original model visualization."
     )
+
+    propensity_graph_path = (
+        CAUSAL_OUTPUT_PATH
+        / "Treatment_Propensity_Overlap.png"
+    )
+
+    if propensity_graph_path.is_file():
+
+        st.image(
+            str(propensity_graph_path),
+            caption="Treatment Propensity Score Overlap",
+            width="stretch"
+        )
+
+        st.caption(
+            "Source: Sameer's original Causal Inference "
+            "and Double Machine Learning outputs."
+        )
+
+    else:
+        st.warning(
+            "Treatment propensity overlap image unavailable."
+        )
+
+    st.info(
+        f"Common support range: "
+        f"{overlap_lower:.4f} to {overlap_upper:.4f}. "
+        f"Only {retained_percentage:.2f}% of observations "
+        "are retained within common support."
+    )
+
+    st.divider()
+
+
 
     st.warning(
         "Limited propensity score overlap indicates "
@@ -866,13 +1006,32 @@ elif page == "Causal Analysis":
         "estimates from the original Linear DML model."
     )
 
-    positive_effects = 9902
-    negative_effects = 3401
-    total_effects = positive_effects + negative_effects
+   
+    # Dynamic CATE calculations from Excel results
+    cate_data = causal_results["cate_complete"].copy()
 
-    cate_mean = 148777.326295
-    cate_min = -390046.067308
-    cate_max = 702557.779673
+    cate_effects = pd.to_numeric(
+        cate_data["Treatment_Effect"],
+        errors="coerce"
+    ).dropna()
+
+    if cate_effects.empty:
+        st.error("No valid CATE estimates are available.")
+        st.stop()
+
+    cate_total = len(cate_effects)
+
+    cate_positive = int((cate_effects > 0).sum())
+    cate_negative = int((cate_effects < 0).sum())
+    cate_zero = int((cate_effects == 0).sum())
+
+    positive_effects = cate_positive
+    negative_effects = cate_negative
+    total_effects = cate_total
+
+    cate_mean = cate_effects.mean()
+    cate_min = cate_effects.min()
+    cate_max = cate_effects.max()
 
     ct1, ct2, ct3, ct4 = st.columns(4)
 
@@ -896,19 +1055,12 @@ elif page == "Causal Analysis":
         f"{negative_effects:,}"
     )
 
-   
-    cate_data = causal_results["cate_complete"].copy()
+    st.caption(
+        "KPI values are calculated directly from "
+        "Complete_CATE_Results.xlsx. These estimates "
+        "are exploratory, not confirmed causal effects."
+    )
 
-    cate_effects = pd.to_numeric(
-        cate_data["Treatment_Effect"],
-        errors="coerce"
-    ).dropna()
-
-    cate_total = len(cate_effects)
-
-    cate_positive = int((cate_effects > 0).sum())
-    cate_negative = int((cate_effects < 0).sum())
-    cate_zero = int((cate_effects == 0).sum())
 
     cate_summary = pd.DataFrame({
         "Effect Direction": [
@@ -931,10 +1083,13 @@ elif page == "Causal Analysis":
         hole=0.60,
         title="Distribution of Estimated Effect Directions",
         color="Effect Direction",
+      
         color_discrete_map={
-            "Positive Effects": "#10B981",
-            "Negative Effects": "#EF4444"
+            "Positive": "#10B981",
+            "Negative": "#EF4444",
+            "Zero": "#94A3B8"
         }
+
     )
 
     cate_fig.update_traces(
@@ -952,6 +1107,7 @@ elif page == "Causal Analysis":
     st.subheader("Treatment Effect Statistics")
 
    
+    
     cate_statistics = pd.DataFrame({
         "Statistic": [
             "Total Observations",
@@ -963,7 +1119,7 @@ elif page == "Causal Analysis":
             "75th Percentile",
             "Maximum"
         ],
-        "Estimated Effect (INR)": [
+        "Value": [
             cate_total,
             cate_effects.mean(),
             cate_effects.std(),
@@ -972,8 +1128,23 @@ elif page == "Causal Analysis":
             cate_effects.median(),
             cate_effects.quantile(0.75),
             cate_effects.max()
+        ],
+        "Unit": [
+            "Count",
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "INR",
+            "INR"
         ]
     })
+
+    cate_statistics["Value"] = (
+        cate_statistics["Value"].round(2)
+    )
+
 
 
     st.dataframe(
@@ -989,14 +1160,73 @@ elif page == "Causal Analysis":
         "estimates do not establish actual revenue gains."
     )
 
+    
     st.caption(
-        "Source: Saved notebook outputs. Full CATE "
-        "distribution and market-level results will "
-        "be integrated when exported files are available."
+        "Source: Integrated CATE model output files."
     )
 
     st.divider()
-        # Market-wise CATE Analysis
+    st.subheader("CATE Model Visualizations")
+
+    st.markdown(
+        "Explore the distribution of estimated treatment "
+        "effects and their variation across markets."
+    )
+
+    cate_distribution_path = (
+        CAUSAL_OUTPUT_PATH / "CATE_Distribution.png"
+    )
+
+    cate_market_graph_path = (
+        CAUSAL_OUTPUT_PATH / "CATE_By_Market.png"
+    )
+
+    cate_graph1, cate_graph2 = st.columns(2)
+
+    with cate_graph1:
+
+        st.markdown("**Treatment Effect Distribution**")
+
+        if cate_distribution_path.is_file():
+
+            st.image(
+                str(cate_distribution_path),
+                caption="CATE Distribution",
+                width="stretch"
+            )
+
+        else:
+            st.warning("CATE distribution image unavailable.")
+
+    with cate_graph2:
+
+        st.markdown("**Market-Level Treatment Effects**")
+
+        if cate_market_graph_path.is_file():
+
+            st.image(
+                str(cate_market_graph_path),
+                caption="CATE by Market",
+                width="stretch"
+            )
+
+        else:
+            st.warning("Market-wise CATE image unavailable.")
+
+    st.caption(
+        "Source: Sameer's original Causal Inference outputs. "
+        "These static images represent the full model sample "
+        "and do not respond to dashboard filters."
+    )
+
+    st.warning(
+        "CATE estimates are exploratory because of weak "
+        "propensity overlap and identification concerns. "
+        "They should not be interpreted as confirmed "
+        "market-level causal effects."
+    )
+
+    st.divider()
     st.subheader("Market-wise CATE Analysis")
 
     st.markdown(
@@ -1004,15 +1234,6 @@ elif page == "Causal Analysis":
         "across individual markets."
     )
 
-    causal_output_path = (
-        Path(__file__).resolve().parent.parent
-        / "causal_inference"
-        / "outputs"
-    )
-
- 
-    st.divider()
-    st.subheader("Market-wise CATE Analysis")
 
     market_cate = causal_results["cate_market"].copy()
 
@@ -1123,8 +1344,10 @@ elif page == "Causal Analysis":
         "conditions and revenue outcomes."
     )
 
+   
     dag_path = (
-        causal_output_path / "Causal_DAG.png"
+        CAUSAL_OUTPUT_PATH
+        / "Algorithmic_Pricing_Causal_DAG.png"
     )
 
     if dag_path.exists():
