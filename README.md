@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://priceiq-algorithmic-pricing.streamlit.app">
+    <img src="https://img.shields.io/badge/Live_Dashboard-Launch_PriceIQ-10B981?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live Dashboard">
+  </a>
+</p>
+
 
 <div align="center">
 
