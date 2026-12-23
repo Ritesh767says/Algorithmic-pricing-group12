@@ -162,20 +162,46 @@ if page == "Overview":
         min_value=min_date,
         max_value=max_date
     )
-
+    # Validate market and product selections
+    if not selected_markets or not selected_products:
+        st.warning(
+            "Please select at least one market and one product to continue."
+        )
+        st.stop()
     filtered_df = df[
         df["Market_Name"].isin(selected_markets)
         & df["Product_Name"].isin(selected_products)
     ].copy()
 
-    if len(selected_dates) == 2:
-        start_date, end_date = selected_dates
+       # Validate date range selection
+    if len(selected_dates) != 2:
+        st.warning(
+            "Please select both start and end dates."
+        )
+        st.stop()
 
-        filtered_df = filtered_df[
-            filtered_df["Date"].dt.date.between(
-                start_date, end_date
-            )
-        ]
+    start_date, end_date = selected_dates
+
+    if start_date > end_date:
+        st.error(
+            "Start date cannot be after the end date."
+        )
+        st.stop()
+
+    # Apply date range filter
+    filtered_df = filtered_df[
+        filtered_df["Date"].dt.date.between(
+            start_date, end_date
+        )
+    ].copy()
+
+    # Handle empty filtered dataset
+    if filtered_df.empty:
+        st.warning(
+            "No records found for the selected filters. "
+            "Please change your market, product or date range."
+        )
+        st.stop()
 
     st.caption(f"Selected Records: {len(filtered_df):,}")
     
@@ -201,16 +227,182 @@ if page == "Overview":
     )
 
     col3.metric(
-        "Average Price",
+        "Average Selling Price",
         f"₹{average_price:,.2f}"
-        if pd.notna(average_price) else "N/A"
+        if pd.notna(average_price) else "N/A",
+        help=(
+            "Arithmetic mean of non-missing selling prices "
+            "in the selected records. Not weighted by units sold."
+        )
+    )
+       # Dynamic Synthetic Control impact KPI
+    try:
+        overview_synthetic = load_synthetic_data()
+
+        overview_post = overview_synthetic[
+            overview_synthetic["Period"] == "Post-Intervention"
+        ].copy()
+
+        overview_impact = overview_post[
+            "Estimated_Revenue_Lift"
+        ].mean()
+
+        overview_counterfactual = overview_post[
+            "Counterfactual_Revenue"
+        ].mean()
+
+        if (
+            pd.notna(overview_impact)
+            and pd.notna(overview_counterfactual)
+            and overview_counterfactual > 0
+        ):
+            overview_lift = (
+                overview_impact / overview_counterfactual
+            ) * 100
+
+            col4.metric(
+                "Estimated Revenue Impact",
+                f"{overview_lift:.2f}%",
+                delta=f"₹{overview_impact:,.2f}/day",
+                help=(
+                    "Synthetic Control estimate for the "
+                    "full treated market cohort."
+                )
+            )
+
+        else:
+            col4.metric(
+                "Estimated Revenue Impact",
+                "N/A"
+            )
+
+    except Exception as e:
+        col4.metric(
+            "Estimated Revenue Impact",
+            "N/A"
+        )
+        st.warning(f"SCM results unavailable: {e}")
+
+    st.caption(
+        "SCM impact represents the post-intervention daily "
+        "average for the full treated market cohort "
+        "(Delhi, Mumbai, Lucknow and Pune). "
+        "This estimate is independent of the selected filters."
     )
 
-    col4.metric("Causal Impact", "Pending")
+    st.info(
+        "The current SCM placebo p-value is 0.059. "
+        "The estimated impact is not statistically significant "
+        "at the 5% level and is not a confirmed causal effect."
+    )
 
     st.caption(
         "KPIs use available values. Missing revenue "
         "and sales values are excluded from totals."
+    )
+        # Dynamic data quality overview
+    st.divider()
+    st.subheader("Data Quality Overview")
+
+    selected_records = len(filtered_df)
+
+    kpi_fields = [
+        "Revenue",
+        "Units_Sold",
+        "Selling_Price"
+    ]
+
+    valid_revenue = filtered_df["Revenue"].notna().sum()
+    valid_sales = filtered_df["Units_Sold"].notna().sum()
+    valid_price = filtered_df["Selling_Price"].notna().sum()
+
+    total_values = selected_records * len(kpi_fields)
+
+    valid_values = (
+        valid_revenue + valid_sales + valid_price
+    )
+
+    completeness = (
+        valid_values / total_values * 100
+        if total_values > 0 else 0
+    )
+
+    dq1, dq2, dq3, dq4 = st.columns(4)
+
+    dq1.metric(
+        "Selected Records",
+        f"{selected_records:,}"
+    )
+
+    dq2.metric(
+        "KPI Data Completeness",
+        f"{completeness:.2f}%"
+    )
+
+    dq3.metric(
+        "Non-Missing Revenue Records",
+        f"{valid_revenue:,}"
+    )
+
+    dq4.metric(
+        "Non-Missing Sales Records",
+        f"{valid_sales:,}"
+    )
+
+    quality_df = pd.DataFrame({
+        "KPI Field": [
+            "Revenue",
+            "Units Sold",
+            "Selling Price"
+        ],
+        "Non-Missing Records": [
+            valid_revenue,
+            valid_sales,
+            valid_price
+        ],
+        "Missing Records": [
+            selected_records - valid_revenue,
+            selected_records - valid_sales,
+            selected_records - valid_price
+        ]
+    })
+
+    quality_df["Completeness (%)"] = (
+        quality_df["Non-Missing Records"]
+        / selected_records * 100
+    ).round(2)
+
+    st.dataframe(
+        quality_df,
+        width="stretch",
+        hide_index=True
+    )
+
+    quality_fig = px.bar(
+        quality_df,
+        x="KPI Field",
+        y=["Non-Missing Records", "Missing Records"],
+        barmode="stack",
+        title="KPI Field Data Quality",
+        color_discrete_map={
+            "Non-Missing Records": "#10B981",
+            "Missing Records": "#EF4444"
+        },
+        labels={
+            "value": "Number of Records",
+            "variable": "Data Status"
+        }
+    )
+
+    st.plotly_chart(
+        quality_fig,
+        width="stretch"
+    )
+
+    st.caption(
+        "Completeness is calculated for Revenue, Units Sold "
+        "and Selling Price within the selected filters. "
+        "Non-missing values are not necessarily error-free."
     )
 
     st.divider()
@@ -238,7 +430,7 @@ if page == "Overview":
         line_width=2
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
     st.caption(
         "Revenue trend excludes records with "
@@ -315,7 +507,7 @@ elif page == "Dataset":
 
     st.dataframe(
         df.head(100),
-        use_container_width=True
+        width="stretch"
     )
 
     st.subheader("Data Quality Report")
@@ -327,7 +519,7 @@ elif page == "Dataset":
 
     st.dataframe(
         missing_values,
-        use_container_width=True
+        width="stretch"
     )
 
     st.warning(
