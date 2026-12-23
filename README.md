@@ -289,7 +289,7 @@ source .venv/bin/activate
 ### 3. Install Dashboard Dependencies
 
 ```bash
-python -m pip install streamlit pandas plotly openpyxl
+python -m pip install -r requirements.txt
 ```
 
 The dashboard consumes existing model outputs. Reproducing the original statistical models requires additional dependencies.
@@ -309,7 +309,7 @@ http://localhost:8501
 Install the model dependencies in a compatible Python environment:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-models.txt
 ```
 
 Run the model pipeline:
