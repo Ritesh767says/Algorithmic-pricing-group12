@@ -198,14 +198,107 @@ DATA_PATH = (
 # Load and cache dataset
 @st.cache_data
 def load_data():
+
+    # Validate dataset file
+    if not DATA_PATH.is_file():
+        raise FileNotFoundError(
+            f"Dataset file not found: {DATA_PATH.name}"
+        )
+
+    # Load Excel dataset
     df = pd.read_excel(
         DATA_PATH,
         sheet_name="Cleaned Dataset"
     )
 
+    # Validate empty dataset
+    if df.empty:
+        raise ValueError(
+            "The dataset is empty."
+        )
+
+    # Required dataset schema
+    required_columns = [
+        "Transaction_ID",
+        "Date",
+        "Market_ID",
+        "Market_Name",
+        "Product_ID",
+        "Product_Name",
+        "Original_Price",
+        "Selling_Price",
+        "Units_Sold",
+        "Revenue",
+        "Competitor_Price",
+        "Marketing_Spend",
+        "Festival_Season",
+        "Discount_Percent",
+        "Treated_Market",
+        "Treatment",
+        "Intervention_Date",
+        "Post_Treatment"
+    ]
+
+    missing_columns = [
+        column for column in required_columns
+        if column not in df.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            "Missing required dataset columns: "
+            + ", ".join(missing_columns)
+        )
+
+    # Validate date values
     df["Date"] = pd.to_datetime(
-        df["Date"], errors="coerce"
+        df["Date"],
+        errors="coerce"
     )
+
+    if df["Date"].notna().sum() == 0:
+        raise ValueError(
+            "The dataset contains no valid dates."
+        )
+
+    # Validate numeric fields
+    numeric_columns = [
+        "Original_Price",
+        "Selling_Price",
+        "Units_Sold",
+        "Revenue",
+        "Competitor_Price",
+        "Marketing_Spend",
+        "Discount_Percent"
+    ]
+
+    for column in numeric_columns:
+
+     df[column] = pd.to_numeric(
+        df[column],
+        errors="coerce"
+    )
+
+    # Replace infinite values with missing values
+    df[column] = df[column].replace(
+        [float("inf"), float("-inf")],
+        float("nan")
+    )
+
+    # Validate essential analytics fields
+    essential_columns = [
+        "Market_Name",
+        "Product_Name",
+        "Selling_Price",
+        "Units_Sold",
+        "Revenue"
+    ]
+
+    for column in essential_columns:
+        if df[column].notna().sum() == 0:
+            raise ValueError(
+                f"No valid values available in {column}."
+            )
 
     return df
 
@@ -226,19 +319,122 @@ SYNTHETIC_PATH = (
 # Load Synthetic Control results
 @st.cache_data
 def load_synthetic_data():
+
+    # Check model output file
+    if not SYNTHETIC_PATH.is_file():
+        raise FileNotFoundError(
+            f"Synthetic model file not found: "
+            f"{SYNTHETIC_PATH.name}"
+        )
+
     synthetic_df = pd.read_csv(SYNTHETIC_PATH)
 
+    # Validate empty model output
+    if synthetic_df.empty:
+        raise ValueError(
+            "Synthetic Control results are empty."
+        )
+
+    # Validate required columns
+    required_columns = [
+        "Date",
+        "Period",
+        "Treated_Market",
+        "Actual_Revenue",
+        "Counterfactual_Revenue",
+        "Estimated_Revenue_Lift",
+        "LOO_Sensitivity_Counterfactual"
+    ]
+
+    missing_columns = [
+        column for column in required_columns
+        if column not in synthetic_df.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            "Missing synthetic model columns: "
+            + ", ".join(missing_columns)
+        )
+
+    # Validate dates
     synthetic_df["Date"] = pd.to_datetime(
         synthetic_df["Date"],
         errors="coerce"
     )
+
+    if synthetic_df["Date"].isna().any():
+        raise ValueError(
+            "Synthetic results contain invalid dates."
+        )
+
+    if synthetic_df["Date"].duplicated().any():
+        raise ValueError(
+            "Duplicate dates found in synthetic results."
+        )
+
+    # Validate numeric model outputs
+    numeric_columns = [
+        "Actual_Revenue",
+        "Counterfactual_Revenue",
+        "Estimated_Revenue_Lift",
+        "LOO_Sensitivity_Counterfactual"
+    ]
+
+    placebo_columns = [
+        column for column in synthetic_df.columns
+        if column.startswith("Placebo_Effect_")
+    ]
+
+    if not placebo_columns:
+        raise ValueError(
+            "Placebo test results are missing."
+        )
+
+    numeric_columns.extend(placebo_columns)
+
+    for column in numeric_columns:
+
+        synthetic_df[column] = pd.to_numeric(
+            synthetic_df[column],
+            errors="coerce"
+        )
+
+        synthetic_df[column] = synthetic_df[
+            column
+        ].replace(
+            [float("inf"), float("-inf")],
+            float("nan")
+        )
+
+        if synthetic_df[column].isna().any():
+            raise ValueError(
+                f"Invalid model values in {column}."
+            )
+
+    # Validate intervention periods
+    required_periods = {
+        "Pre-Intervention",
+        "Post-Intervention"
+    }
+
+    available_periods = set(
+        synthetic_df["Period"].dropna().unique()
+    )
+
+    if (
+        synthetic_df["Period"].isna().any()
+        or available_periods != required_periods
+    ):
+        raise ValueError(
+            "Invalid or missing intervention periods."
+        )
 
     synthetic_df = synthetic_df.sort_values(
         "Date"
     ).reset_index(drop=True)
 
     return synthetic_df
-
 # Causal inference output files
 CAUSAL_OUTPUT_PATH = (
     Path(__file__).resolve().parent.parent
@@ -248,22 +444,78 @@ CAUSAL_OUTPUT_PATH = (
 
 @st.cache_data
 def load_causal_results():
+
     results = {}
 
-    files = {
-        "did": "Difference_in_Differences_Results.xlsx",
-        "robustness": "DiD_Robustness_Results.xlsx",
-        "parallel_trends": "Parallel_Trends_Results.xlsx",
-        "overlap": "Propensity_Overlap_Results.xlsx",
-        "restricted_sample": "Restricted_Sample_Diagnostic.xlsx",
-        "placebo": "Placebo_DiD_Results.xlsx",
-        "validation": "Final_Model_Validation_Summary.xlsx",
-        "cate_market": "CATE_By_Market.xlsx",
-        "cate_complete": "Complete_CATE_Results.xlsx",
-        "model_comparison": "DML_DiD_Model_Comparison.xlsx"
+    # Required files and their expected schemas
+    file_schemas = {
+
+        "did": (
+            "Difference_in_Differences_Results.xlsx",
+            ["Metric", "Value"]
+        ),
+
+        "robustness": (
+            "DiD_Robustness_Results.xlsx",
+            ["Model", "Treatment_Effect", "P_Value"]
+        ),
+
+        "parallel_trends": (
+            "Parallel_Trends_Results.xlsx",
+            ["Test", "Coefficient", "P_Value",
+             "Interpretation"]
+        ),
+
+        "overlap": (
+            "Propensity_Overlap_Results.xlsx",
+            ["Metric", "Value"]
+        ),
+
+        "restricted_sample": (
+            "Restricted_Sample_Diagnostic.xlsx",
+            ["Group", "Observations", "Markets", "Dates"]
+        ),
+
+        "placebo": (
+            "Placebo_DiD_Results.xlsx",
+            ["Metric", "Value"]
+        ),
+
+        "validation": (
+            "Final_Model_Validation_Summary.xlsx",
+            ["Model", "Treatment_Effect",
+             "P_Value", "Interpretation"]
+        ),
+
+        "cate_market": (
+            "CATE_By_Market.xlsx",
+            ["Market_ID", "Market_Name",
+             "mean", "median", "std", "count"]
+        ),
+
+        "cate_complete": (
+            "Complete_CATE_Results.xlsx",
+            ["Treatment_Effect", "Market_ID",
+             "Market_Name", "Date", "Treated_Market",
+             "Post_Treatment", "Treatment"]
+        ),
+
+        "model_comparison": (
+            "DML_DiD_Model_Comparison.xlsx",
+            ["Model", "Estimated_Effect",
+             "Effect_Unit", "Inference_Status"]
+        )
     }
 
-    for key, filename in files.items():
+    # Validate causal output directory
+    if not CAUSAL_OUTPUT_PATH.is_dir():
+        raise FileNotFoundError(
+            "Causal inference output directory is missing."
+        )
+
+    # Validate and load every result file
+    for key, (filename, required_columns) in file_schemas.items():
+
         file_path = CAUSAL_OUTPUT_PATH / filename
 
         if not file_path.is_file():
@@ -271,10 +523,60 @@ def load_causal_results():
                 f"Missing causal result file: {filename}"
             )
 
-        results[key] = pd.read_excel(file_path)
+        try:
+            result_df = pd.read_excel(file_path)
+
+        except Exception as e:
+            raise ValueError(
+                f"Unable to read {filename}: {e}"
+            ) from e
+
+        if result_df.empty:
+            raise ValueError(
+                f"Empty causal result file: {filename}"
+            )
+
+        missing_columns = [
+            column for column in required_columns
+            if column not in result_df.columns
+        ]
+
+        if missing_columns:
+            raise ValueError(
+                f"Invalid schema in {filename}. "
+                f"Missing columns: "
+                + ", ".join(missing_columns)
+            )
+
+        # Validate metric identifiers
+        if "Metric" in result_df.columns:
+
+            if result_df["Metric"].isna().any():
+                raise ValueError(
+                    f"Missing metric names in {filename}"
+                )
+
+            if result_df["Metric"].duplicated().any():
+                raise ValueError(
+                    f"Duplicate metrics in {filename}"
+                )
+
+        # Validate model identifiers
+        if "Model" in result_df.columns:
+
+            if result_df["Model"].isna().any():
+                raise ValueError(
+                    f"Missing model names in {filename}"
+                )
+
+            if result_df["Model"].duplicated().any():
+                raise ValueError(
+                    f"Duplicate model names in {filename}"
+                )
+
+        results[key] = result_df
 
     return results
-
 
 
 # Professional sidebar branding
@@ -643,7 +945,7 @@ delta_color="normal",
     revenue_trend = (
       filtered_df.dropna(subset=["Date", "Revenue"])
         .groupby("Date", as_index=False)["Revenue"]
-        .sum()
+        .sum(min_count=1)
         .sort_values("Date")
     )
 
@@ -674,7 +976,7 @@ delta_color="normal",
     product_sales = (
         filtered_df.dropna(subset=["Units_Sold"])
         .groupby("Product_Name", as_index=False)["Units_Sold"]
-        .sum()
+        .sum(min_count=1)
         .sort_values("Units_Sold", ascending=False)
     )
 
@@ -703,7 +1005,7 @@ delta_color="normal",
     market_revenue = (
         filtered_df.dropna(subset=["Revenue"])
         .groupby("Market_Name", as_index=False)["Revenue"]
-        .sum()
+        .sum(min_count=1)
         .sort_values("Revenue", ascending=False)
     )
 
