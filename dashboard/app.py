@@ -2,6 +2,8 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import plotly.io as pio
+import plotly.graph_objects as go
 from pathlib import Path
 
 # Page configuration
@@ -10,7 +12,182 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+# PriceIQ professional dashboard styling
+st.markdown("""
+<style>
 
+    /* Main dashboard spacing */
+   .block-container {
+    padding-top: 5rem !important;
+    padding-bottom: 3rem;
+    max-width: 1600px;
+}
+    }
+
+    /* Modern KPI cards */
+    [data-testid="stMetric"] {
+        background: linear-gradient(
+            145deg, #1E293B, #111827
+        );
+        border: 1px solid #334155;
+        border-top: 3px solid #10B981;
+        border-radius: 14px;
+        padding: 18px;
+        min-height: 125px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        transition: transform 0.2s ease,
+                    border-color 0.2s ease;
+    }
+
+    [data-testid="stMetric"]:hover {
+        transform: translateY(-3px);
+        border-color: #10B981;
+    }
+
+    /* KPI labels */
+    [data-testid="stMetricLabel"] {
+        color: #94A3B8;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    /* KPI values */
+    [data-testid="stMetricValue"] {
+        color: #F8FAFC;
+        font-size: clamp(20px, 2vw, 30px);
+        font-weight: 700;
+    }
+
+    /* Page headings */
+    h1 {
+        font-weight: 750 !important;
+        letter-spacing: -1px;
+        color: #F8FAFC;
+    }
+
+    h2, h3 {
+        color: #E2E8F0;
+        font-weight: 600;
+    }
+
+    /* Sidebar appearance */
+    [data-testid="stSidebar"] {
+        background-color: #111827;
+        border-right: 1px solid #334155;
+    }
+
+    /* Multiselect tags */
+    [data-baseweb="tag"] {
+        background-color: #064E3B !important;
+        color: #D1FAE5 !important;
+        border-radius: 6px;
+    }
+
+    [data-baseweb="tag"] span {
+        color: #D1FAE5 !important;
+    }
+
+    /* Interactive buttons */
+    .stButton > button,
+    .stDownloadButton > button {
+        border-radius: 8px;
+        border: 1px solid #334155;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .stButton > button:hover,
+    .stDownloadButton > button:hover {
+        border-color: #10B981;
+        color: #10B981;
+    }
+
+    /* Data tables */
+    [data-testid="stDataFrame"] {
+        border: 1px solid #334155;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    /* Section dividers */
+    hr {
+        border-color: #334155 !important;
+        opacity: 0.6;
+    }
+
+</style>
+""", unsafe_allow_html=True)
+# PriceIQ global Plotly chart theme
+pio.templates["priceiq_dark"] = go.layout.Template(
+    layout=go.Layout(
+        paper_bgcolor="#0B1120",
+        plot_bgcolor="#111827",
+
+        font=dict(
+            family="Arial, sans-serif",
+            size=13,
+            color="#E2E8F0"
+        ),
+
+        title=dict(
+            font=dict(
+                size=18,
+                color="#F8FAFC"
+            ),
+            x=0.02
+        ),
+
+        colorway=[
+            "#10B981",
+            "#38BDF8",
+            "#A78BFA",
+            "#F59E0B",
+            "#F472B6",
+            "#14B8A6",
+            "#818CF8",
+            "#FB923C"
+        ],
+
+        xaxis=dict(
+            gridcolor="#263449",
+            linecolor="#334155",
+            tickfont=dict(color="#CBD5E1"),
+            zerolinecolor="#475569",
+            automargin=True
+        ),
+
+        yaxis=dict(
+            gridcolor="#263449",
+            linecolor="#334155",
+            tickfont=dict(color="#CBD5E1"),
+            zerolinecolor="#475569",
+            automargin=True
+        ),
+
+        hoverlabel=dict(
+            bgcolor="#1E293B",
+            bordercolor="#10B981",
+            font=dict(
+                color="#F8FAFC",
+                size=13
+            )
+        ),
+
+        legend=dict(
+            bgcolor="rgba(0,0,0,0)",
+            font=dict(color="#CBD5E1")
+        ),
+
+        margin=dict(
+            l=45,
+            r=30,
+            t=65,
+            b=45
+        )
+    )
+)
+
+pio.templates.default = "plotly_dark+priceiq_dark"
 # Dataset path
 DATA_PATH = (
     Path(__file__).resolve().parent.parent
@@ -100,31 +277,83 @@ def load_causal_results():
 
 
 
-# Sidebar navigation
-st.sidebar.title("📊 PriceIQ")
-st.sidebar.caption("Algorithmic Pricing Engine")
+# Professional sidebar branding
+st.sidebar.markdown("""
+<div style="padding: 10px 0 15px 0;">
+    <div style="
+        color: #34D399;
+        font-size: 36px;
+        font-weight: 800;
+        letter-spacing: -1px;
+    ">
+        PriceIQ
+    </div>
+    <div style="
+        color: #94A3B8;
+        font-size: 11px;
+        letter-spacing: 1.5px;
+        font-weight: 600;
+    ">
+        PRICING INTELLIGENCE ENGINE
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.sidebar.divider()
+
+st.sidebar.markdown("#### Analytics Workspace")
+
+navigation_icons = {
+    "Overview": "📊",
+    "Dataset": "🗃️",
+    "Causal Analysis": "🔗",
+    "Synthetic Control": "📈",
+    "Pricing Simulator": "🧮",
+    "Model Validation": "🛡️",
+    "Final Report": "📋"
+}
 
 page = st.sidebar.radio(
     "Navigation",
-    [
-        "Overview",
-        "Dataset",
-        "Causal Analysis",
-        "Synthetic Control",
-        "Pricing Simulator",
-        "Model Validation",
-        "Final Report"
-    ]
+    list(navigation_icons.keys()),
+    format_func=lambda name: (
+        f"{navigation_icons[name]}  {name}"
+    ),
+    label_visibility="collapsed"
 )
 
 st.sidebar.divider()
-st.sidebar.success("Dataset Connected")
-st.sidebar.write("Group 12")
-st.sidebar.caption("Zaalima Development")
 
+st.sidebar.markdown("#### System Status")
+st.sidebar.success("Dataset Connected")
+
+st.sidebar.caption(
+    f"{len(df):,} records | "
+    f"{df['Market_Name'].nunique()} markets"
+)
+
+st.sidebar.divider()
+
+st.sidebar.markdown("#### Project Information")
+
+st.sidebar.markdown("**Zaalima Development**")
+st.sidebar.caption("Data Analytics Internship")
+st.sidebar.caption("Group 12 | Project 01")
+
+st.sidebar.divider()
+
+st.sidebar.link_button(
+    "🔗 GitHub Repository",
+    "https://github.com/Ritesh767says/Algorithmic-pricing-group12",
+    width="stretch"
+)
+
+st.sidebar.caption("PriceIQ v1.0")
+st.sidebar.caption("Algorithmic Pricing Analytics")
 # Overview page
 if page == "Overview":
 
+    st.caption("01 / BUSINESS INTELLIGENCE")
     st.title("Pricing Analytics Dashboard")
 
     st.markdown(
@@ -263,7 +492,8 @@ if page == "Overview":
             col4.metric(
                 "Estimated Revenue Impact",
                 f"{overview_lift:.2f}%",
-                delta=f"₹{overview_impact:,.2f}/day",
+               delta=f"{overview_impact:+,.2f} INR/day",
+delta_color="normal",
                 help=(
                     "Synthetic Control estimate for the "
                     "full treated market cohort."
@@ -396,7 +626,7 @@ if page == "Overview":
 
     st.plotly_chart(
         quality_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.caption(
@@ -430,7 +660,7 @@ if page == "Overview":
         line_width=2
     )
 
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", theme=None)
 
     st.caption(
         "Revenue trend excludes records with "
@@ -462,7 +692,7 @@ if page == "Overview":
 
     product_fig.update_layout(showlegend=False)
 
-    st.plotly_chart(product_fig, width="stretch")
+    st.plotly_chart(product_fig, width="stretch", theme=None)
 
 # Dataset page
     # Market-wise revenue analysis
@@ -490,9 +720,10 @@ if page == "Overview":
         }
     )
 
-    st.plotly_chart(market_fig, width="stretch")
+    st.plotly_chart(market_fig, width="stretch", theme=None)
 elif page == "Dataset":
 
+    st.caption("02 / DATA EXPLORATION")
     st.title("Dataset Overview")
 
     col1, col2, col3 = st.columns(3)
@@ -531,6 +762,7 @@ elif page == "Dataset":
     # Causal Analysis page
 elif page == "Causal Analysis":
 
+    st.caption("03 / CAUSAL INTELLIGENCE")
     st.title("Causal Inference Analysis")
 
     st.markdown(
@@ -717,7 +949,7 @@ elif page == "Causal Analysis":
 
     st.plotly_chart(
         causal_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.dataframe(
@@ -919,7 +1151,7 @@ elif page == "Causal Analysis":
 
     st.plotly_chart(
         did_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.divider()
@@ -1125,7 +1357,7 @@ elif page == "Causal Analysis":
 
     st.plotly_chart(
         overlap_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
    
@@ -1293,7 +1525,7 @@ elif page == "Causal Analysis":
 
     st.plotly_chart(
         cate_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.subheader("Treatment Effect Statistics")
@@ -1499,7 +1731,7 @@ elif page == "Causal Analysis":
 
         st.plotly_chart(
             cate_market_fig,
-            width="stretch"
+            width="stretch", theme=None
         )
 
         st.subheader("Market-level CATE Results")
@@ -1775,6 +2007,7 @@ elif page == "Causal Analysis":
 # Synthetic Control page
 elif page == "Synthetic Control":
 
+    st.caption("04 / COUNTERFACTUAL ANALYTICS")
     st.title("Synthetic Control Analysis")
 
     st.markdown(
@@ -1893,7 +2126,7 @@ elif page == "Synthetic Control":
 
     st.plotly_chart(
         synthetic_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.caption(
@@ -1941,7 +2174,7 @@ elif page == "Synthetic Control":
 
     st.plotly_chart(
         impact_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.caption(
@@ -1996,7 +2229,7 @@ elif page == "Synthetic Control":
 
     st.plotly_chart(
         donor_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.caption(
@@ -2070,7 +2303,7 @@ elif page == "Synthetic Control":
 
     st.plotly_chart(
         sensitivity_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.info(
@@ -2138,7 +2371,7 @@ elif page == "Synthetic Control":
 
     st.plotly_chart(
         placebo_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     p1, p2, p3 = st.columns(3)
@@ -2278,6 +2511,7 @@ elif page == "Synthetic Control":
     # Pricing Simulator page
 elif page == "Pricing Simulator":
 
+    st.caption("05 / PRICING STRATEGY")
     st.title("Interactive Pricing Simulator")
 
     st.markdown(
@@ -2607,7 +2841,7 @@ elif page == "Pricing Simulator":
 
     st.plotly_chart(
         revenue_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.subheader("Business Performance Comparison")
@@ -2743,7 +2977,7 @@ elif page == "Pricing Simulator":
 
     st.plotly_chart(
         scenario_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.subheader("Detailed Scenario Comparison")
@@ -2853,7 +3087,7 @@ elif page == "Pricing Simulator":
 
     st.plotly_chart(
         optimization_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.subheader("Pricing Scenario Insights")
@@ -2985,6 +3219,7 @@ elif page == "Pricing Simulator":
     # Model Validation page
 elif page == "Model Validation":
 
+    st.caption("06 / STATISTICAL VALIDATION")
     st.title("Combined Model Validation")
 
     st.markdown(
@@ -3144,7 +3379,7 @@ elif page == "Model Validation":
 
     st.plotly_chart(
         comparison_fig,
-        width="stretch"
+        width="stretch", theme=None
     )
 
     st.dataframe(
@@ -3394,6 +3629,7 @@ elif page == "Model Validation":
     # Final Executive Report page
 elif page == "Final Report":
 
+    st.caption("07 / EXECUTIVE REPORTING")
     st.title("Executive Pricing Intelligence Report")
 
     st.markdown(
@@ -3569,13 +3805,13 @@ elif page == "Final Report":
     with chart1:
         st.plotly_chart(
             market_report_fig,
-            width="stretch"
+            width="stretch", theme=None
         )
 
     with chart2:
         st.plotly_chart(
             product_report_fig,
-            width="stretch"
+            width="stretch", theme=None
         )
 
     st.caption(
@@ -3744,7 +3980,7 @@ elif page == "Final Report":
 
         st.plotly_chart(
             report_impact_fig,
-            width="stretch"
+            width="stretch", theme=None
         )
 
         st.caption(
